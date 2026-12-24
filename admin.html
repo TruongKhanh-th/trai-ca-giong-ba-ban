@@ -274,13 +274,17 @@
       `).join('');
     }
 
+    function syncEnvUI(updated) {
+      populateAdminEnvSelect(updated);
+      renderEnvManagerTable(updated);
+    }
+
     async function handleAddEnvironment() {
       const input = document.getElementById('newEnvInput');
       const val = input.value.trim();
       if (!val) return alert('Nhập tên môi trường nuôi cần thêm.');
       const updated = await addEnvironmentOption(val);
-      populateAdminEnvSelect(updated);
-      renderEnvManagerTable(updated);
+      syncEnvUI(updated);
       document.getElementById('fishEnvSelect').value = val;
       input.value = '';
     }
@@ -290,8 +294,7 @@
       const val = input.value.trim();
       if (!val) return alert('Vui lòng nhập tên môi trường nuôi.');
       const updated = await addEnvironmentOption(val);
-      populateAdminEnvSelect(updated);
-      renderEnvManagerTable(updated);
+      syncEnvUI(updated);
       input.value = '';
     }
 
@@ -299,16 +302,14 @@
       const nextEnv = prompt('Nhập tên môi trường nuôi mới:', oldEnv);
       if (!nextEnv || nextEnv.trim() === oldEnv) return;
       const updated = await updateEnvironmentOption(oldEnv, nextEnv.trim());
-      populateAdminEnvSelect(updated);
-      renderEnvManagerTable(updated);
+      syncEnvUI(updated);
       renderTable();
     }
 
     async function handleDeleteEnv(env) {
       if (!confirm(`Xóa môi trường "${env}" khỏi danh mục?`)) return;
       const updated = await deleteEnvironmentOption(env);
-      populateAdminEnvSelect(updated);
-      renderEnvManagerTable(updated);
+      syncEnvUI(updated);
     }
 
     function compressImageFile(file, maxWidth = 800, quality = 0.72) {
@@ -413,6 +414,8 @@
       const nextHidden = !list[idx].hidden;
       list[idx] = { ...list[idx], hidden: nextHidden };
       await saveFishList(list);
+      latestFishList = list;
+      renderTable();
       await addLog(
         nextHidden ? 'Ẩn cá' : 'Hiện cá',
         `${nextHidden ? 'Ẩn' : 'Hiện lại'} loài cá "${list[idx].name}"`,
@@ -497,6 +500,8 @@
           changes: `Thêm mới cá "${name}", môi trường "${env}", kèm ${currentGalleryImages.length} ảnh phụ.`
         });
       }
+      latestFishList = list;
+      renderTable();
       resetForm();
     });
 
@@ -524,7 +529,10 @@
     async function deleteFish(id) {
       const f = latestFishList.find(x => x.id === id);
       if (!f || !confirm(`Bạn có chắc muốn xóa "${f.name}"?`)) return;
-      await saveFishList(latestFishList.filter(x => x.id !== id));
+      const nextList = latestFishList.filter(x => x.id !== id);
+      await saveFishList(nextList);
+      latestFishList = nextList;
+      renderTable();
       await addLog('Xóa cá', `Xóa loài cá "${f.name}"`, {
         fishId: f.id,
         fishName: f.name,
@@ -631,18 +639,13 @@
       if (adminInitialized) return;
       adminInitialized = true;
       const initialEnvs = getEnvironmentsList();
-      populateAdminEnvSelect(initialEnvs);
-      renderEnvManagerTable(initialEnvs);
+      syncEnvUI(initialEnvs);
       renderGalleryPreview();
-      subscribeEnvironments(envs => {
-        populateAdminEnvSelect(envs);
-        renderEnvManagerTable(envs);
-      });
+      subscribeEnvironments(syncEnvUI);
       subscribeFishList(list => {
         latestFishList = list;
         const envs = getEnvironmentsList();
-        populateAdminEnvSelect(envs);
-        renderEnvManagerTable(envs);
+        syncEnvUI(envs);
         renderTable();
       });
       subscribeLogs(renderLogs);
