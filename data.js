@@ -110,12 +110,26 @@ function getFishList() {
 }
 
 async function saveFishList(list) {
-  localStorage.setItem(CACHE_KEYS.FISH, JSON.stringify(list));
-  if (!fbDb) return;
+  const safeList = Array.isArray(list) ? list : [];
   const mapObj = {};
-  list.forEach((item, index) => {
-    mapObj[item.id] = { ...item, order: index, hidden: Boolean(item.hidden), gallery: Array.isArray(item.gallery) ? item.gallery : [] };
+  safeList.forEach((item, index) => {
+    if (!item || !item.id) return;
+    mapObj[item.id] = {
+      ...item,
+      order: index,
+      hidden: Boolean(item.hidden),
+      hot: Boolean(item.hot),
+      gallery: Array.isArray(item.gallery) ? item.gallery.filter(Boolean) : []
+    };
   });
+
+  try {
+    localStorage.setItem(CACHE_KEYS.FISH, JSON.stringify(safeList));
+  } catch (err) {
+    console.warn('Bỏ qua cache localStorage do vượt dung lượng ảnh:', err);
+  }
+
+  if (!fbDb) return;
   await fbDb.ref('fish').set(mapObj);
 }
 
@@ -197,7 +211,11 @@ async function addLog(action, detail, meta = {}) {
     time: now.toLocaleTimeString('vi-VN', { hour12: false }) + ' - ' + now.toLocaleDateString('vi-VN')
   };
   const next = [entry, ...getLogs()].slice(0, 200);
-  localStorage.setItem(CACHE_KEYS.LOGS, JSON.stringify(next));
+  try {
+    localStorage.setItem(CACHE_KEYS.LOGS, JSON.stringify(next));
+  } catch (err) {
+    console.warn('Bỏ qua cache localStorage cho logs do vượt dung lượng:', err);
+  }
   if (fbDb) await fbDb.ref(`logs/${logId}`).set(entry);
   return entry;
 }
@@ -207,7 +225,11 @@ async function deleteLogEntry(logId) {
   const user = getCurrentUser();
   if (!user || user.role !== 'admin') throw new Error('Chỉ Admin mới có quyền xóa lịch sử.');
   const next = getLogs().filter(item => String(item.id) !== String(logId));
-  localStorage.setItem(CACHE_KEYS.LOGS, JSON.stringify(next));
+  try {
+    localStorage.setItem(CACHE_KEYS.LOGS, JSON.stringify(next));
+  } catch (err) {
+    console.warn('Bỏ qua cache localStorage cho logs do vượt dung lượng:', err);
+  }
   if (fbDb) await fbDb.ref(`logs/${logId}`).remove();
 }
 
@@ -218,7 +240,12 @@ function subscribeLogs(onChange) {
     const list = Object.entries(val)
       .map(([key, item]) => ({ ...(item || {}), id: key }))
       .sort((a, b) => String(b.timestamp || b.id || '').localeCompare(String(a.timestamp || a.id || '')));
-    localStorage.setItem(CACHE_KEYS.LOGS, JSON.stringify(list));
+try {
+  localStorage.setItem(CACHE_KEYS.LOGS, JSON.stringify(list));
+    } catch (err) {
+     console.warn('Bỏ qua cache logs trong subscribeLogs:', err);
+    }
+    onChange(list);
     onChange(list);
   });
 }
@@ -246,13 +273,21 @@ async function saveStaffNote(item) {
   const idx = list.findIndex(x => x.id === id);
   if (idx >= 0) list[idx] = entry;
   else list.unshift(entry);
-  localStorage.setItem(CACHE_KEYS.STAFF, JSON.stringify(list));
+  try {
+    localStorage.setItem(CACHE_KEYS.STAFF, JSON.stringify(list));
+  } catch (err) {
+    console.warn('Bỏ qua cache localStorage cho staff notes do vượt dung lượng:', err);
+  }
   if (fbDb) await fbDb.ref(`staff_notes/${id}`).set(entry);
 }
 
 async function deleteStaffNote(id) {
   const next = getStaffNotes().filter(x => x.id !== id);
-  localStorage.setItem(CACHE_KEYS.STAFF, JSON.stringify(next));
+  try {
+    localStorage.setItem(CACHE_KEYS.STAFF, JSON.stringify(next));
+  } catch (err) {
+    console.warn('Bỏ qua cache localStorage cho staff notes do vượt dung lượng:', err);
+  }
   if (fbDb) await fbDb.ref(`staff_notes/${id}`).remove();
 }
 
@@ -261,7 +296,11 @@ function subscribeStaffNotes(onChange) {
   fbDb.ref('staff_notes').on('value', snap => {
     const val = snap.val() || {};
     const list = Object.values(val);
-    localStorage.setItem(CACHE_KEYS.STAFF, JSON.stringify(list));
+    try {
+      localStorage.setItem(CACHE_KEYS.STAFF, JSON.stringify(list));
+    } catch (err) {
+      console.warn('Bỏ qua cache localStorage cho staff notes do vượt dung lượng:', err);
+    }
     onChange(list);
   });
 }
@@ -284,7 +323,11 @@ function subscribeReviews(fishId, onChange) {
       .sort((a, b) => String(b.timestamp || '').localeCompare(String(a.timestamp || '')));
     const cache = getReviewsCache();
     cache[fishId] = list;
-    localStorage.setItem(CACHE_KEYS.REVIEWS, JSON.stringify(cache));
+    try {
+      localStorage.setItem(CACHE_KEYS.REVIEWS, JSON.stringify(cache));
+    } catch (err) {
+      console.warn('Bỏ qua cache localStorage cho reviews do vượt dung lượng:', err);
+    }
     onChange(list);
   });
 }
@@ -310,7 +353,11 @@ async function updateEnvironmentOption(oldEnvName, newEnvName) {
 
   const currentList = getEnvironmentsList();
   const updatedList = [...new Set(currentList.map(env => (env === oldClean ? newClean : env)))];
-  localStorage.setItem(CACHE_KEYS.ENVS, JSON.stringify(updatedList));
+  try {
+    localStorage.setItem(CACHE_KEYS.ENVS, JSON.stringify(updatedList));
+  } catch (err) {
+    console.warn('Bỏ qua cache localStorage cho environments do vượt dung lượng:', err);
+  }
   if (fbDb) await fbDb.ref('environments').set(updatedList);
 
   // Đồng bộ tên môi trường mới cho các loài cá đang dùng môi trường cũ
@@ -334,7 +381,11 @@ async function deleteEnvironmentOption(envName) {
   if (!target) return getEnvironmentsList();
 
   const updatedList = getEnvironmentsList().filter(env => env !== target);
-  localStorage.setItem(CACHE_KEYS.ENVS, JSON.stringify(updatedList));
+  try {
+    localStorage.setItem(CACHE_KEYS.ENVS, JSON.stringify(updatedList));
+  } catch (err) {
+    console.warn('Bỏ qua cache localStorage cho environments do vượt dung lượng:', err);
+  }   
   if (fbDb) await fbDb.ref('environments').set(updatedList);
   return updatedList;
 }
