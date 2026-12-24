@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quản trị Admin - Trại Cá Giống Ba Bàn</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-page="admin">
+
+  <header>
+    <h3>⚙ Trang Quản Trị Admin</h3>
+    <div style="display:flex;gap:10px;">
+      <a href="index.html">⬅ Xem trang chủ</a>
+      <button type="button" onclick="logout()">Đăng xuất</button>
+    </div>
+  </header>
+
+  <div class="container" id="adminContent">
+    <!-- Form Thêm / Sửa cá -->
+    <section class="card">
+      <h2 id="formTitle">➕ Thêm loài cá giống mới</h2>
+      <form id="fishForm">
+        <input type="hidden" id="editId">
+        <div class="form-grid">
+          <input type="text" id="fishName" placeholder="Tên loài cá (vd: Cá Chép)" required>
+
+          <div class="upload-box">
+            <label for="fishImageFile" style="display:block;font-size:13px;font-weight:bold;color:#023e8a;margin-bottom:6px;">
+              Chọn ảnh cá từ máy tính *
+            </label>
+            <input type="file" id="fishImageFile" accept="image/*" required>
+            <div class="preview-row">
+              <img id="fishImagePreview" src="https://via.placeholder.com/120x80?text=Bat+buoc+chon+anh" alt="Xem trước ảnh cá">
+              <span id="fishImageInfo" style="font-size:12px;color:#e63946;">Bắt buộc chọn ảnh từ máy tính trước khi lưu</span>
+            </div>
+          </div>
+
+          <input type="text" id="fishEnv" placeholder="Môi trường nuôi (vd: Ao hồ, bè cá)">
+          <label style="display:flex;align-items:center;gap:8px;padding:8px;">
+            <input type="checkbox" id="fishHot" style="width:auto;"> Đánh dấu là <strong>Bán chạy</strong>
+          </label>
+          <textarea id="fishDesc" placeholder="Mô tả chi tiết về loài cá..."></textarea>
+        </div>
+        <div style="margin-top:12px;display:flex;gap:10px;">
+          <button type="submit" class="btn btn-primary" id="saveBtn">Lưu loài cá</button>
+          <button type="button" class="btn" onclick="resetForm()" id="cancelEditBtn" style="display:none;background:#e2e8f0;">Hủy sửa</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Danh sách cá để chỉnh sửa -->
+    <section class="card">
+      <h2>📋 Tất cả các mục cá giống</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Tên cá</th>
+              <th>Môi trường</th>
+              <th>Bán chạy</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="fishTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Lịch sử chỉnh sửa -->
+    <section class="card">
+      <h2>🕒 Lịch sử chỉnh sửa</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Thời gian</th>
+              <th>Người thực hiện</th>
+              <th>Hành động</th>
+              <th>Chi tiết thay đổi</th>
+            </tr>
+          </thead>
+          <tbody id="logTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="data.js"></script>
+  <script>
+    let currentImageData = '';
+    let latestFishList = getFishList();
+    let adminInitialized = false;
+    const PREVIEW_PLACEHOLDER = 'https://via.placeholder.com/120x80?text=Bat+buoc+chon+anh';
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showNoPermission() {
+      document.getElementById('adminContent').innerHTML = `
+        <div class="card" style="text-align:center;color:#e63946;">
+          <h2>⛔ Không có quyền truy cập</h2>
+          <p>Trang này chỉ dành riêng cho tài khoản <strong>Admin</strong>.</p>
+          <p style="margin-top:15px;"><a href="index.html" class="btn btn-primary" style="text-decoration:none;">Quay về trang chủ</a></p>
+        </div>
+      `;
+    }
+
+    function initAdmin() {
+      if (adminInitialized) return;
+      adminInitialized = true;
+      setImageRequiredState(true);
+      subscribeFishList(list => {
+        latestFishList = list;
+        renderTable(list);
+      });
+      subscribeLogs(logs => renderLogs(logs));
+    }
+
+    fbAuth.onAuthStateChanged(fbUser => {
+      const user = normalizeUser(fbUser);
+      setSessionCache(user);
+      if (!user || user.role !== 'admin') {
+        showNoPermission();
+      } else {
+        initAdmin();
+      }
+    });
+
+    function setImageRequiredState(required) {
+      const fileInput = document.getElementById('fishImageFile');
+      const infoEl = document.getElementById('fishImageInfo');
+      if (!fileInput || !infoEl) return;
+      fileInput.required = required;
+      if (required && !currentImageData) {
+        infoEl.textContent = 'Bắt buộc chọn ảnh từ máy tính trước khi lưu';
+        infoEl.style.color = '#e63946';
+      } else if (!required) {
+        infoEl.style.color = '#64748b';
+      }
+    }
+
+    function compressImageFile(file, maxWidth = 800, quality = 0.78) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const scale = Math.min(1, maxWidth / img.width);
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.onerror = reject;
+          img.src = reader.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    const imageFileInput = document.getElementById('fishImageFile');
+    if (imageFileInput) {
+      imageFileInput.addEventListener('change', async e => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) {
+          currentImageData = '';
+          document.getElementById('fishImagePreview').src = PREVIEW_PLACEHOLDER;
+          setImageRequiredState(true);
+          return;
+        }
+        if (!file.type.startsWith('image/')) {
+          alert('Vui lòng chọn tệp hình ảnh hợp lệ.');
+          e.target.value = '';
+          currentImageData = '';
+          document.getElementById('fishImagePreview').src = PREVIEW_PLACEHOLDER;
+          setImageRequiredState(true);
+          return;
+        }
+        try {
+          currentImageData = await compressImageFile(file);
+          document.getElementById('fishImagePreview').src = currentImageData;
+          const infoEl = document.getElementById('fishImageInfo');
+          infoEl.textContent = `Đã chọn: ${file.name}`;
+          infoEl.style.color = '#2a9d8f';
+        } catch {
+          alert('Không thể đọc ảnh này, vui lòng thử ảnh khác.');
+        }
+      });
+    }
+
+    function renderTable(list = latestFishList) {
+      const tbody = document.getElementById('fishTableBody');
+      if (!tbody) return;
+      tbody.innerHTML = list.map(f => `
+        <tr>
+          <td><strong>${escapeHtml(f.name)}</strong></td>
+          <td>${escapeHtml(f.env || '')}</td>
+          <td>${f.hot ? '🔥 Có' : 'Không'}</td>
+          <td>
+            <button type="button" class="btn btn-edit" onclick="editFish('${escapeHtml(f.id)}')">Sửa</button>
+            <button type="button" class="btn btn-del" onclick="deleteFish('${escapeHtml(f.id)}')">Xóa</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function renderLogs(logs = []) {
+      const tbody = document.getElementById('logTableBody');
+      if (!tbody) return;
+      if (logs.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:#64748b;">Chưa có lịch sử chỉnh sửa nào.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = logs.map(l => `
+        <tr>
+          <td>${escapeHtml(l.time)}</td>
+          <td><strong>${escapeHtml(l.userName)}</strong><br><small>${escapeHtml(l.userEmail)}</small></td>
+          <td>${escapeHtml(l.action)}</td>
+          <td>${escapeHtml(l.detail)}</td>
+        </tr>
+      `).join('');
+    }
+
+    const fishForm = document.getElementById('fishForm');
+    if (fishForm) {
+      fishForm.addEventListener('submit', async e => {
+        e.preventDefault();
+        const editId = document.getElementById('editId').value;
+        const name = document.getElementById('fishName').value.trim();
+        const env = document.getElementById('fishEnv').value.trim();
+        const hot = document.getElementById('fishHot').checked;
+        const desc = document.getElementById('fishDesc').value.trim();
+
+        if (!currentImageData) {
+          alert(editId
+            ? 'Khi chỉnh sửa, vui lòng chọn ảnh mới từ máy tính trước khi lưu.'
+            : 'Vui lòng chọn ảnh cho loài cá mới trước khi lưu.');
+          document.getElementById('fishImageFile').focus();
+          return;
+        }
+
+        const list = [...latestFishList];
+        try {
+          if (editId) {
+            const idx = list.findIndex(f => f.id === editId);
+            if (idx !== -1) {
+              list[idx] = { ...list[idx], name, image: currentImageData, env, hot, desc };
+              await saveFishList(list);
+              await addLog('Cập nhật cá', `Sửa "${name}" và cập nhật ảnh mới`);
+            }
+          } else {
+            const newId = removeVietnameseTones(name).replace(/\s+/g, '-') + '-' + Date.now();
+            list.push({ id: newId, name, image: currentImageData, env, hot, desc, gallery: [] });
+            await saveFishList(list);
+            await addLog('Thêm mới', `Thêm loài cá "${name}" (ảnh tải từ máy)`);
+          }
+          resetForm();
+        } catch (err) {
+          alert('Lỗi khi lưu lên Firebase: ' + err.message);
+        }
+      });
+    }
+
+    function editFish(id) {
+      const f = latestFishList.find(x => x.id === id);
+      if (!f) return;
+      currentImageData = '';
+      document.getElementById('editId').value = f.id;
+      document.getElementById('fishName').value = f.name;
+      document.getElementById('fishImageFile').value = '';
+      document.getElementById('fishImagePreview').src = PREVIEW_PLACEHOLDER;
+      document.getElementById('fishEnv').value = f.env || '';
+      document.getElementById('fishHot').checked = !!f.hot;
+      document.getElementById('fishDesc').value = f.desc || '';
+      document.getElementById('formTitle').textContent = '✏️ Đang sửa: ' + f.name;
+      document.getElementById('cancelEditBtn').style.display = 'inline-block';
+      setImageRequiredState(true);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    async function deleteFish(id) {
+      const f = latestFishList.find(x => x.id === id);
+      if (!f || !confirm(`Bạn có chắc muốn xóa "${f.name}"?`)) return;
+      try {
+        await saveFishList(latestFishList.filter(x => x.id !== id));
+        await addLog('Xóa', `Xóa loài cá "${f.name}"`);
+      } catch (err) {
+        alert('Không thể xóa: ' + err.message);
+      }
+    }
+
+    function resetForm() {
+      document.getElementById('fishForm').reset();
+      document.getElementById('editId').value = '';
+      currentImageData = '';
+      document.getElementById('fishImagePreview').src = PREVIEW_PLACEHOLDER;
+      document.getElementById('formTitle').textContent = '➕ Thêm loài cá giống mới';
+      document.getElementById('cancelEditBtn').style.display = 'none';
+      setImageRequiredState(true);
+    }
+  </script>
+</body>
+</html>

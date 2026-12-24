@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tạo tài khoản - Trại Cá Giống Ba Bàn</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-page="auth">
+  <header class="top-bar">
+    <div class="top-bar-inner">
+      <a href="index.html">⬅ Trang chủ</a>
+      <strong>Trại Cá Giống Ba Bàn</strong>
+    </div>
+  </header>
+
+  <main class="auth-wrap">
+    <div class="auth-card">
+      <h1>🐟 Tài khoản khách hàng</h1>
+      <p class="sub">Tạo tài khoản để đánh giá chất lượng cá giống</p>
+
+      <div class="tabs">
+        <button type="button" id="tabRegister" class="active" onclick="switchTab('register')">Tạo tài khoản</button>
+        <button type="button" id="tabLogin" onclick="switchTab('login')">Đã có tài khoản</button>
+      </div>
+
+      <div id="msg" class="msg"></div>
+
+      <!-- Form tạo tài khoản (mặc định hiển thị) -->
+      <form id="registerForm">
+        <div class="form-group">
+          <label for="regName">Họ và tên</label>
+          <input type="text" id="regName" placeholder="Ví dụ: Nguyễn Văn A" required>
+        </div>
+        <div class="form-group">
+          <label for="regEmail">Email</label>
+          <input type="email" id="regEmail" placeholder="name@example.com" required>
+        </div>
+        <div class="form-group">
+          <label for="regPass">Mật khẩu</label>
+          <input type="password" id="regPass" placeholder="Ít nhất 6 ký tự" minlength="6" required>
+        </div>
+        <button type="submit" class="btn-submit">Tạo tài khoản &amp; tiếp tục đánh giá</button>
+      </form>
+
+      <!-- Form đăng nhập -->
+      <form id="loginForm" style="display:none;">
+        <div class="form-group">
+          <label for="loginEmail">Email</label>
+          <input type="email" id="loginEmail" placeholder="name@example.com" required>
+        </div>
+        <div class="form-group">
+          <label for="loginPass">Mật khẩu</label>
+          <input type="password" id="loginPass" placeholder="Nhập mật khẩu" required>
+        </div>
+        <button type="submit" class="btn-submit">Đăng nhập</button>
+      </form>
+    </div>
+  </main>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="data.js"></script>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const returnUrl = params.get('returnUrl') || 'index.html';
+
+    function switchTab(mode) {
+      document.getElementById('msg').textContent = '';
+      const isReg = mode === 'register';
+      document.getElementById('tabRegister').classList.toggle('active', isReg);
+      document.getElementById('tabLogin').classList.toggle('active', !isReg);
+      document.getElementById('registerForm').style.display = isReg ? 'block' : 'none';
+      document.getElementById('loginForm').style.display = isReg ? 'none' : 'block';
+    }
+
+    document.getElementById('registerForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const name = document.getElementById('regName').value.trim();
+      const email = document.getElementById('regEmail').value.trim().toLowerCase();
+      const password = document.getElementById('regPass').value;
+      const msgEl = document.getElementById('msg');
+
+      try {
+        const cred = await fbAuth.createUserWithEmailAndPassword(email, password);
+        await cred.user.updateProfile({ displayName: name });
+        setSessionCache(normalizeUser({ ...cred.user, displayName: name }));
+        window.location.href = returnUrl;
+      } catch (err) {
+        msgEl.textContent = err.code === 'auth/email-already-in-use'
+          ? 'Email này đã tồn tại. Vui lòng chuyển sang Đăng nhập.'
+          : 'Không thể tạo tài khoản: ' + err.message;
+      }
+    });
+
+    document.getElementById('loginForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+      const password = document.getElementById('loginPass').value;
+      const msgEl = document.getElementById('msg');
+
+      try {
+        const cred = await fbAuth.signInWithEmailAndPassword(email, password);
+        const user = normalizeUser(cred.user);
+        setSessionCache(user);
+        window.location.href = (user.role === 'admin' && returnUrl === 'index.html') ? 'admin.html' : returnUrl;
+      } catch (err) {
+        msgEl.textContent = 'Sai email hoặc mật khẩu!';
+      }
+    });
+  </script>
+</body>
+</html>

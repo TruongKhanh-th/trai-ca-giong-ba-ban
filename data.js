@@ -1,0 +1,203 @@
+// ===== QUẢN LÝ DỮ LIỆU CHUNG QUA FIREBASE (data.js) =====
+const FIREBASE_CONFIG = {
+  apiKey: 'AIzaSyACK383pbLnLA1refbDu6XQ4Dp_SqdHGW8',
+  authDomain: 'traicababan.firebaseapp.com',
+  databaseURL: 'https://traicababan-default-rtdb.firebaseio.com',
+  projectId: 'traicababan',
+  storageBucket: 'traicababan.appspot.com',
+  messagingSenderId: '168039844429',
+  appId: '1:168039844429:web:9f709934c6e6ad25d22a04',
+  measurementId: 'G-WE9MJJBPJW'
+};
+
+const ADMIN_EMAIL = 'admin@baban.vn';
+const LEGACY_ADMIN_EMAIL = 'truongquockahnh8526@gmail.com';
+
+const DEFAULT_FISH = [
+  { id: 'ca-chep', name: 'Cá Chép', image: 'images/ca-chep.jpg', hot: true, env: 'Ao hồ, sông suối, bè cá', desc: 'Cá chép là loại cá nước ngọt phổ biến, dễ nuôi, sức đề kháng tốt và thường được chọn để thả phóng sanh.', gallery: [] },
+  { id: 'ca-tam', name: 'Cá Tầm', image: 'images/ca-tam.jpg', hot: true, env: 'Nước chảy, hồ lạnh', desc: 'Cá tầm có giá trị kinh tế cao, thịt thơm ngon.', gallery: [] },
+  { id: 'ca-ro-phi', name: 'Cá Rô Phi', image: 'images/ca-ro-phi.jpg', hot: true, env: 'Ao đất, bè cá', desc: 'Cá rô phi lớn nhanh, dễ thích nghi với nhiều nguồn nước.', gallery: [] },
+  { id: 'ca-tra', name: 'Cá Tra', image: 'images/ca-tra.jpg', hot: true, env: 'Ao bùn, sông rạch', desc: 'Giống cá tra khỏe mạnh, tỷ lệ sống cao, thích hợp nuôi công nghiệp và hộ gia đình.', gallery: [] },
+  { id: 'ca-basa', name: 'Cá Basa', image: 'images/ca-basa.jpg', hot: true, env: 'Bè cá, ao nuôi', desc: 'Thịt trắng, thơm, được ưa chuộng tại khu vực miền Tây.', gallery: [] },
+  { id: 'ca-loc', name: 'Cá Lóc', image: 'images/ca-loc.jpg', hot: true, env: 'Ao đất, bể bạt', desc: 'Cá lóc giống đồng đều, ăn mạnh, mau thu hoạch.', gallery: [] },
+  { id: 'ca-dieu-hong', name: 'Cá Diêu Hồng', image: 'images/ca-dieu-hong.jpg', hot: true, env: 'Bè sông, ao nước sạch', desc: 'Màu sắc đẹp, thịt chắc ngọt, dễ tiêu thụ.', gallery: [] },
+  { id: 'ca-tre', name: 'Cá Trê', image: 'images/ca-tre.jpg', hot: true, env: 'Ao đất, mương vườn', desc: 'Dễ nuôi, chịu phèn tốt, ít bệnh.', gallery: [] },
+  { id: 'ca-tai-tuong', name: 'Cá Tai Tượng', image: 'images/ca-tai-tuong.jpg', hot: true, env: 'Ao vườn, bể kiểng', desc: 'Thường nuôi kết hợp làm kinh tế hoặc cá cảnh.', gallery: [] },
+  { id: 'ca-me', name: 'Cá Mè', image: 'images/ca-me.jpg', hot: true, env: 'Ao hồ lớn', desc: 'Giúp lọc nước tự nhiên, nuôi ghép rất hiệu quả.', gallery: [] },
+  { id: 'ca-tram-co', name: 'Cá Trắm Cỏ', image: 'images/ca-tram-co.jpg', hot: false, env: 'Ao hồ nhiều cỏ', desc: 'Ăn thức ăn thực vật, chi phí nuôi thấp.', gallery: [] },
+  { id: 'ca-ro-dong', name: 'Cá Rô Đồng', image: 'images/ca-ro-dong.jpg', hot: false, env: 'Ao đất, ruộng lúa', desc: 'Thịt dai ngon, kháng bệnh tốt.', gallery: [] }
+];
+
+if (typeof firebase !== 'undefined' && !firebase.apps.length) {
+  firebase.initializeApp(FIREBASE_CONFIG);
+}
+
+const fbDb = typeof firebase !== 'undefined' ? firebase.database() : null;
+const fbAuth = typeof firebase !== 'undefined' ? firebase.auth() : null;
+const googleProvider = typeof firebase !== 'undefined' ? new firebase.auth.GoogleAuthProvider() : null;
+
+const CACHE_KEYS = {
+  SESSION: 'bb_fb_session',
+  FISH: 'bb_fb_fish_cache',
+  REVIEWS: 'bb_fb_reviews_cache',
+  LOGS: 'bb_fb_logs_cache'
+};
+
+function isAdminEmail(email) {
+  const normalized = String(email || '').trim().toLowerCase();
+  return normalized === ADMIN_EMAIL || normalized === LEGACY_ADMIN_EMAIL;
+}
+
+function normalizeUser(fbUser) {
+  if (!fbUser) return null;
+  const email = (fbUser.email || '').trim().toLowerCase();
+  return {
+    uid: fbUser.uid,
+    name: fbUser.displayName || email.split('@')[0] || 'Khách hàng',
+    email,
+    role: isAdminEmail(email) ? 'admin' : 'customer'
+  };
+}
+
+function getCurrentUser() {
+  if (fbAuth && fbAuth.currentUser) {
+    const u = normalizeUser(fbAuth.currentUser);
+    localStorage.setItem(CACHE_KEYS.SESSION, JSON.stringify(u));
+    return u;
+  }
+  return JSON.parse(localStorage.getItem(CACHE_KEYS.SESSION) || 'null');
+}
+
+function setSessionCache(user) {
+  if (user) localStorage.setItem(CACHE_KEYS.SESSION, JSON.stringify(user));
+  else localStorage.removeItem(CACHE_KEYS.SESSION);
+}
+
+function logout() {
+  setSessionCache(null);
+  if (fbAuth) {
+    fbAuth.signOut().finally(() => { window.location.href = 'index.html'; });
+  } else {
+    window.location.href = 'index.html';
+  }
+}
+
+function removeVietnameseTones(str) {
+  return String(str || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase();
+}
+
+// --- Danh sách cá ---
+function getFishList() {
+  const raw = localStorage.getItem(CACHE_KEYS.FISH);
+  if (!raw) return DEFAULT_FISH;
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length ? parsed : DEFAULT_FISH;
+  } catch {
+    return DEFAULT_FISH;
+  }
+}
+
+async function saveFishList(list) {
+  localStorage.setItem(CACHE_KEYS.FISH, JSON.stringify(list));
+  if (!fbDb) return;
+  const mapObj = {};
+  list.forEach((item, index) => {
+    mapObj[item.id] = { ...item, order: index };
+  });
+  await fbDb.ref('fish').set(mapObj);
+}
+
+function subscribeFishList(onChange) {
+  if (!fbDb) return onChange(getFishList());
+  fbDb.ref('fish').on('value', snap => {
+    const val = snap.val();
+    if (!val) {
+      // Nếu trên Firebase chưa có dữ liệu, chỉ hiển thị danh sách mẫu tạm ở máy,
+      // KHÔNG tự ý ghi lên /fish khi chưa xác thực Admin
+      onChange(getFishList());
+      return;
+    }
+    const list = Object.values(val)
+      .filter(Boolean)
+      .sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
+    localStorage.setItem(CACHE_KEYS.FISH, JSON.stringify(list));
+    onChange(list);
+  });
+}
+
+// --- Lịch sử chỉnh sửa ---
+function getLogs() {
+  try {
+    return JSON.parse(localStorage.getItem(CACHE_KEYS.LOGS) || '[]');
+  } catch {
+    return [];
+  }
+}
+
+async function addLog(action, detail) {
+  const user = getCurrentUser();
+  const now = new Date();
+  const entry = {
+    id: Date.now(),
+    userName: user ? user.name : 'Không rõ',
+    userEmail: user ? user.email : '',
+    action,
+    detail,
+    time: now.toLocaleTimeString('vi-VN', { hour12: false }) + ' - ' + now.toLocaleDateString('vi-VN')
+  };
+  const next = [entry, ...getLogs()].slice(0, 200);
+  localStorage.setItem(CACHE_KEYS.LOGS, JSON.stringify(next));
+  if (fbDb) await fbDb.ref('logs').push(entry);
+}
+
+function subscribeLogs(onChange) {
+  if (!fbDb) return onChange(getLogs());
+  fbDb.ref('logs').limitToLast(200).on('value', snap => {
+    const val = snap.val() || {};
+    const list = Object.values(val).reverse();
+    localStorage.setItem(CACHE_KEYS.LOGS, JSON.stringify(list));
+    onChange(list);
+  });
+}
+
+// --- Đánh giá (chuẩn hóa 1 nhánh reviews/{fishId}) ---
+function getReviewsCache() {
+  try {
+    return JSON.parse(localStorage.getItem(CACHE_KEYS.REVIEWS) || '{}');
+  } catch {
+    return {};
+  }
+}
+
+function subscribeReviews(fishId, onChange) {
+  if (!fbDb) return onChange(getReviewsCache()[fishId] || []);
+  fbDb.ref(`reviews/${fishId}`).on('value', snap => {
+    const val = snap.val() || {};
+    const list = Object.entries(val)
+      .map(([id, item]) => ({ id, ...item }))
+      .sort((a, b) => String(b.timestamp || '').localeCompare(String(a.timestamp || '')));
+    const cache = getReviewsCache();
+    cache[fishId] = list;
+    localStorage.setItem(CACHE_KEYS.REVIEWS, JSON.stringify(cache));
+    onChange(list);
+  });
+}
+
+async function addReviewFirebase(fishId, review) {
+  if (!fbDb) return;
+  await fbDb.ref(`reviews/${fishId}`).push(review);
+}
+
+async function deleteReviewFirebase(fishId, reviewId) {
+  const user = getCurrentUser();
+  if (!user || user.role !== 'admin') throw new Error('Chỉ Admin mới có quyền xóa đánh giá.');
+  if (!fbDb) return;
+  await fbDb.ref(`reviews/${fishId}/${reviewId}`).remove();
+  await addLog('Xóa đánh giá', `Xóa đánh giá (${reviewId}) tại "${fishId}"`);
+}

@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trại Cá Giống Ba Bàn</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-page="home">
+
+  <!-- Thanh điều hướng tài khoản -->
+  <div class="auth-bar" id="authBar"></div>
+
+  <header>
+    <h1>Trại Cá Giống Ba Bàn</h1>
+    <p>Sỉ &amp; lẻ các loại cá giống nước ngọt – Cung cấp Cá thả phóng sanh</p>
+  </header>
+
+  <main>
+    <section class="intro">
+      <h2>Giới thiệu</h2>
+      <p>Chúng tôi chuyên cung cấp các loại cá giống nước ngọt khỏe mạnh, dễ nuôi và phù hợp với môi trường ao hồ, sông suối hay bè cá.</p>
+      <p>Ngoài ra chúng tôi còn bán cá chép thả phóng sanh.</p>
+    </section>
+
+    <section class="products">
+      <h2 style="text-align: center;">🐟 Danh sách Cá Giống</h2>
+      <div class="search-wrapper">
+        <input type="text" id="searchFish" placeholder="🔍 Nhập tên loại cá giống cần tìm...">
+      </div>
+
+      <div class="fish-scroll-box">
+        <div class="fish-list" id="fishList"></div>
+        <p id="noResult">Không tìm thấy loại cá giống nào phù hợp.</p>
+      </div>
+      <p class="scroll-hint">⬇ Chỉ chuột vào khung trên và lăn để xem thêm • Bấm vào hình hoặc tên cá để xem chi tiết</p>
+    </section>
+
+    <section class="contact">
+      <h2>Liên hệ</h2>
+      <p>📞 0832553785 (Tuấn) - 0913834953 (Hợp)</p>
+      <p>📍 Địa chỉ: QL91C, Hà Bao 2, Xã Vĩnh Hậu, An Giang</p>
+    </section>
+  </main>
+
+  <footer>
+    <p>© 2025 Trại Cá Giống Ba Bàn</p>
+  </footer>
+
+  <!-- Modal Đăng nhập / Đăng ký -->
+  <div class="modal-overlay" id="authModal">
+    <div class="modal-box">
+      <div class="modal-tabs">
+        <button type="button" id="tabLogin" class="active" onclick="switchAuthTab('login')">Đăng nhập</button>
+        <button type="button" id="tabRegister" onclick="switchAuthTab('register')">Tạo tài khoản</button>
+      </div>
+      <div id="authMsg" class="auth-msg"></div>
+
+      <form id="loginForm">
+        <input type="email" id="loginEmail" placeholder="Email" required>
+        <input type="password" id="loginPass" placeholder="Mật khẩu" required>
+        <button type="submit" class="primary">Đăng nhập</button>
+      </form>
+
+      <form id="registerForm" style="display:none;">
+        <input type="text" id="regName" placeholder="Họ và tên của bạn" required>
+        <input type="email" id="regEmail" placeholder="Email" required>
+        <input type="password" id="regPass" placeholder="Mật khẩu (từ 6 ký tự)" minlength="6" required>
+        <button type="submit" class="primary">Đăng ký tài khoản khách</button>
+      </form>
+
+      <button type="button" onclick="closeAuthModal()" style="width:100%;margin-top:10px;padding:8px;border:none;background:#e2e8f0;border-radius:8px;cursor:pointer;">Đóng</button>
+    </div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="data.js"></script>
+  <script>
+    const searchInput = document.getElementById('searchFish');
+    let latestFishList = getFishList();
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderAuthBar() {
+      const bar = document.getElementById('authBar');
+      const user = getCurrentUser();
+      if (user) {
+        bar.innerHTML = `
+          <span>Xin chào, <strong>${escapeHtml(user.name)}</strong> (${user.role === 'admin' ? 'Admin' : 'Khách hàng'})</span>
+          ${user.role === 'admin' ? '<a href="admin.html" class="admin-link">⚙ Trang quản trị</a>' : ''}
+          <button type="button" onclick="logout()">Đăng xuất</button>
+        `;
+      } else {
+        bar.innerHTML = `
+          <button type="button" onclick="openAuthModal('login')">Đăng nhập</button>
+          <button type="button" onclick="openAuthModal('register')">Tạo tài khoản</button>
+        `;
+      }
+    }
+
+    function renderFish(filter = '', sourceList = latestFishList) {
+      const container = document.getElementById('fishList');
+      const keyword = removeVietnameseTones(filter.trim());
+      container.innerHTML = '';
+      let count = 0;
+
+      const sorted = [...(sourceList || [])].sort((a, b) => (b.hot === true) - (a.hot === true));
+
+      sorted.forEach(fish => {
+        if (!removeVietnameseTones(fish.name).includes(keyword)) return;
+        count++;
+        const a = document.createElement('a');
+        a.className = 'fish-item';
+        a.href = `chi_tiet.html?id=${encodeURIComponent(fish.id)}`;
+        a.innerHTML = `
+          ${fish.hot ? '<span class="badge-hot">Bán chạy</span>' : ''}
+          <img src="${escapeHtml(fish.image)}" alt="${escapeHtml(fish.name)}" onerror="this.src='https://via.placeholder.com/200x130?text=Chua+co+anh'">
+          <span class="fish-name">${escapeHtml(fish.name)}</span>
+        `;
+        container.appendChild(a);
+      });
+
+      document.getElementById('noResult').style.display = count === 0 ? 'block' : 'none';
+    }
+
+    searchInput.addEventListener('input', e => renderFish(e.target.value, latestFishList));
+
+    function openAuthModal(tab) {
+      document.getElementById('authModal').style.display = 'flex';
+      switchAuthTab(tab);
+    }
+
+    function closeAuthModal() {
+      document.getElementById('authModal').style.display = 'none';
+    }
+
+    function switchAuthTab(tab) {
+      document.getElementById('authMsg').textContent = '';
+      document.getElementById('tabLogin').classList.toggle('active', tab === 'login');
+      document.getElementById('tabRegister').classList.toggle('active', tab === 'register');
+      document.getElementById('loginForm').style.display = tab === 'login' ? 'block' : 'none';
+      document.getElementById('registerForm').style.display = tab === 'register' ? 'block' : 'none';
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+      const pass = document.getElementById('loginPass').value;
+      const msgEl = document.getElementById('authMsg');
+      try {
+        const cred = await fbAuth.signInWithEmailAndPassword(email, pass);
+        setSessionCache(normalizeUser(cred.user));
+        closeAuthModal();
+        renderAuthBar();
+      } catch (err) {
+        msgEl.textContent = 'Sai email hoặc mật khẩu!';
+      }
+    });
+
+    document.getElementById('registerForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const name = document.getElementById('regName').value.trim();
+      const email = document.getElementById('regEmail').value.trim().toLowerCase();
+      const password = document.getElementById('regPass').value;
+      const msgEl = document.getElementById('authMsg');
+      try {
+        const cred = await fbAuth.createUserWithEmailAndPassword(email, password);
+        await cred.user.updateProfile({ displayName: name });
+        setSessionCache(normalizeUser({ ...cred.user, displayName: name }));
+        closeAuthModal();
+        renderAuthBar();
+      } catch (err) {
+        msgEl.textContent = err.code === 'auth/email-already-in-use'
+          ? 'Email này đã được đăng ký!'
+          : 'Không thể tạo tài khoản: ' + err.message;
+      }
+    });
+
+    if (fbAuth) {
+      fbAuth.onAuthStateChanged(user => {
+        setSessionCache(normalizeUser(user));
+        renderAuthBar();
+      });
+    } else {
+      renderAuthBar();
+    }
+
+    renderFish('', latestFishList);
+    subscribeFishList(list => {
+      latestFishList = list;
+      renderFish(searchInput.value, latestFishList);
+    });
+  </script>
+</body>
+</html>
