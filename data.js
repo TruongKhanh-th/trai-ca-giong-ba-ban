@@ -312,3 +312,53 @@ async function deleteReviewFirebase(fishId, reviewId) {
   await fbDb.ref(`reviews/${fishId}/${reviewId}`).remove();
   await addLog('Xóa đánh giá', `Xóa đánh giá (${reviewId}) tại "${fishId}"`, { fishId });
 }
+// ---- mới----
+// ===== QUẢN LÝ SỬA / XÓA MÔI TRƯỜNG NUÔI & ĐỔI MẬT KHẨU KHÁCH HÀNG =====
+async function updateEnvironmentOption(oldEnvName, newEnvName) {
+  const oldClean = String(oldEnvName || '').trim();
+  const newClean = String(newEnvName || '').trim();
+  if (!oldClean || !newClean) return getEnvironmentsList();
+
+  const currentList = getEnvironmentsList();
+  const updatedList = [...new Set(currentList.map(env => (env === oldClean ? newClean : env)))];
+  localStorage.setItem(CACHE_KEYS.ENVS, JSON.stringify(updatedList));
+  if (fbDb) await fbDb.ref('environments').set(updatedList);
+
+  // Đồng bộ tên môi trường mới cho các loài cá đang dùng môi trường cũ
+  const fishList = getFishList();
+  let changed = false;
+  const nextFish = fishList.map(f => {
+    if (f.env === oldClean) {
+      changed = true;
+      return { ...f, env: newClean };
+    }
+    return f;
+  });
+  if (changed) {
+    await saveFishList(nextFish);
+  }
+  return updatedList;
+}
+
+async function deleteEnvironmentOption(envName) {
+  const target = String(envName || '').trim();
+  if (!target) return getEnvironmentsList();
+
+  const updatedList = getEnvironmentsList().filter(env => env !== target);
+  localStorage.setItem(CACHE_KEYS.ENVS, JSON.stringify(updatedList));
+  if (fbDb) await fbDb.ref('environments').set(updatedList);
+  return updatedList;
+}
+
+async function changeUserPassword(oldPassword, newPassword) {
+  if (!fbAuth || !fbAuth.currentUser) {
+    throw new Error('Bạn cần đăng nhập lại trước khi đổi mật khẩu.');
+  }
+  const user = fbAuth.currentUser;
+  if (!user.email) {
+    throw new Error('Tài khoản này không dùng email/mật khẩu.');
+  }
+  const credential = firebase.auth.EmailAuthProvider.credential(user.email, oldPassword);
+  await user.reauthenticateWithCredential(credential);
+  await user.updatePassword(newPassword);
+}

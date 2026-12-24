@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Thông tin tài khoản - Trại Cá Giống Ba Bàn</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-page="auth">
+  <header class="top-bar">
+    <div class="top-bar-inner">
+      <a href="index.html">⬅ Trang chủ</a>
+      <strong>Trại Cá Giống Ba Bàn</strong>
+    </div>
+  </header>
+
+  <main class="auth-wrap">
+    <div class="auth-card" style="max-width:500px;">
+      <h1>👤 Thông tin khách hàng</h1>
+      <p class="sub">Quản lý hồ sơ và đổi mật khẩu tài khoản</p>
+
+      <div id="profileInfo" style="background:#f8fdff;border:1px solid #caf0f8;border-radius:10px;padding:14px;margin-bottom:18px;font-size:15px;">
+        Đang tải thông tin tài khoản...
+      </div>
+
+      <div id="msg" class="msg"></div>
+
+      <form id="changePassForm">
+        <div class="form-group">
+          <label for="oldPass">Mật khẩu cũ</label>
+          <input type="password" id="oldPass" placeholder="Nhập đúng mật khẩu hiện tại" required>
+        </div>
+        <div class="form-group">
+          <label for="newPass">Mật khẩu mới</label>
+          <input type="password" id="newPass" placeholder="Ít nhất 6 ký tự" minlength="6" required>
+        </div>
+        <div class="form-group">
+          <label for="confirmPass">Nhập lại mật khẩu mới</label>
+          <input type="password" id="confirmPass" placeholder="Nhập lại mật khẩu mới" minlength="6" required>
+        </div>
+        <button type="submit" class="btn-submit">Đổi mật khẩu</button>
+      </form>
+
+      <button type="button" onclick="logout()" style="width:100%;margin-top:12px;padding:10px;border:none;background:#e2e8f0;border-radius:8px;font-weight:bold;cursor:pointer;">
+        Đăng xuất
+      </button>
+    </div>
+  </main>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="data.js"></script>
+  <script>
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    fbAuth.onAuthStateChanged(fbUser => {
+      const infoEl = document.getElementById('profileInfo');
+      const formEl = document.getElementById('changePassForm');
+      if (!fbUser) {
+        infoEl.innerHTML = 'Bạn chưa đăng nhập. <a href="dang_ky.html?returnUrl=ho_so.html">Đăng nhập ngay</a>';
+        formEl.style.display = 'none';
+        return;
+      }
+      const u = normalizeUser(fbUser);
+      formEl.style.display = 'block';
+      infoEl.innerHTML = `
+        <p><strong>Họ và tên:</strong> ${escapeHtml(u.name)}</p>
+        <p><strong>Email:</strong> ${escapeHtml(u.email)}</p>
+        <p><strong>Vai trò:</strong> ${u.role === 'admin' ? 'Quản trị viên (Admin)' : 'Khách hàng'}</p>
+      `;
+    });
+
+    document.getElementById('changePassForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const oldPass = document.getElementById('oldPass').value;
+      const newPass = document.getElementById('newPass').value;
+      const confirmPass = document.getElementById('confirmPass').value;
+      const msgEl = document.getElementById('msg');
+
+      if (newPass !== confirmPass) {
+        msgEl.style.color = '#e63946';
+        msgEl.textContent = 'Mật khẩu mới và nhập lại mật khẩu không khớp.';
+        return;
+      }
+
+      try {
+        await changeUserPassword(oldPass, newPass);
+        msgEl.style.color = '#2a9d8f';
+        msgEl.textContent = 'Đổi mật khẩu thành công!';
+        e.target.reset();
+      } catch (err) {
+        msgEl.style.color = '#e63946';
+        if (err.code === 'auth/wrong-password' || err.code === 'auth/invalid-credential') {
+          msgEl.textContent = 'Mật khẩu cũ không đúng, vui lòng kiểm tra lại.';
+        } else {
+          msgEl.textContent = 'Không thể đổi mật khẩu: ' + err.message;
+        }
+      }
+    });
+  </script>
+</body>
+</html>

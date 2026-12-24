@@ -124,8 +124,10 @@
       const bar = document.getElementById('authBar');
       const user = getCurrentUser();
       if (user) {
+        
         bar.innerHTML = `
           <span>Xin chào, <strong>${escapeHtml(user.name)}</strong> (${user.role === 'admin' ? 'Admin' : 'Khách hàng'})</span>
+          <a href="ho_so.html">👤 Thông tin tài khoản</a>
           ${user.role === 'admin' ? '<a href="admin.html" class="admin-link">⚙ Trang quản trị</a>' : ''}
           <button type="button" onclick="logout()">Đăng xuất</button>
         `;

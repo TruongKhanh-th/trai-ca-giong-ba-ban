@@ -76,6 +76,26 @@
         </form>
       </section>
 
+      <!-- Quản lý danh mục môi trường nuôi -->
+      <section class="card">
+        <h2>🌍 Quản lý danh mục môi trường nuôi</h2>
+        <div class="env-row" style="margin-bottom:12px;">
+          <input type="text" id="manageEnvInput" placeholder="Nhập tên môi trường nuôi mới..." style="flex:1;padding:10px;border:1.5px solid #cbd5e1;border-radius:8px;">
+          <button type="button" class="btn btn-primary" onclick="handleCreateEnvFromManager()">+ Thêm môi trường</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Tên môi trường nuôi</th>
+                <th style="width:180px;">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="envTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
       <section class="card">
         <h2>📋 Danh sách cá giống</h2>
         <div style="margin-bottom:10px;">
@@ -231,14 +251,59 @@
       if (prev && merged.includes(prev)) sel.value = prev;
     }
 
+    function renderEnvManagerTable(envs = []) {
+      const tbody = document.getElementById('envTableBody');
+      if (!tbody) return;
+      if (!envs.length) {
+        tbody.innerHTML = '<tr><td colspan="2" style="text-align:center;color:#64748b;">Chưa có môi trường nuôi nào.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = envs.map(env => `
+        <tr>
+          <td><strong>${escapeHtml(env)}</strong></td>
+          <td style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-edit" onclick="handleEditEnv('${escapeHtml(env)}')">Sửa</button>
+            <button type="button" class="btn btn-del" onclick="handleDeleteEnv('${escapeHtml(env)}')">Xóa</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
     async function handleAddEnvironment() {
       const input = document.getElementById('newEnvInput');
       const val = input.value.trim();
       if (!val) return alert('Nhập tên môi trường nuôi cần thêm.');
       const updated = await addEnvironmentOption(val);
       populateAdminEnvSelect(updated);
+      renderEnvManagerTable(updated);
       document.getElementById('fishEnvSelect').value = val;
       input.value = '';
+    }
+
+    async function handleCreateEnvFromManager() {
+      const input = document.getElementById('manageEnvInput');
+      const val = input.value.trim();
+      if (!val) return alert('Vui lòng nhập tên môi trường nuôi.');
+      const updated = await addEnvironmentOption(val);
+      populateAdminEnvSelect(updated);
+      renderEnvManagerTable(updated);
+      input.value = '';
+    }
+
+    async function handleEditEnv(oldEnv) {
+      const nextEnv = prompt('Nhập tên môi trường nuôi mới:', oldEnv);
+      if (!nextEnv || nextEnv.trim() === oldEnv) return;
+      const updated = await updateEnvironmentOption(oldEnv, nextEnv.trim());
+      populateAdminEnvSelect(updated);
+      renderEnvManagerTable(updated);
+      renderTable();
+    }
+
+    async function handleDeleteEnv(env) {
+      if (!confirm(`Xóa môi trường "${env}" khỏi danh mục?`)) return;
+      const updated = await deleteEnvironmentOption(env);
+      populateAdminEnvSelect(updated);
+      renderEnvManagerTable(updated);
     }
 
     function compressImageFile(file, maxWidth = 800, quality = 0.72) {
@@ -560,12 +625,19 @@
     function initAdmin() {
       if (adminInitialized) return;
       adminInitialized = true;
-      populateAdminEnvSelect(getEnvironmentsList());
+      const initialEnvs = getEnvironmentsList();
+      populateAdminEnvSelect(initialEnvs);
+      renderEnvManagerTable(initialEnvs);
       renderGalleryPreview();
-      subscribeEnvironments(populateAdminEnvSelect);
+      subscribeEnvironments(envs => {
+        populateAdminEnvSelect(envs);
+        renderEnvManagerTable(envs);
+      });
       subscribeFishList(list => {
         latestFishList = list;
-        populateAdminEnvSelect(getEnvironmentsList());
+        const envs = getEnvironmentsList();
+        populateAdminEnvSelect(envs);
+        renderEnvManagerTable(envs);
         renderTable();
       });
       subscribeLogs(renderLogs);
