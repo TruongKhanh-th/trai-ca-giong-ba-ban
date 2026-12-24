@@ -11,6 +11,7 @@ const FIREBASE_CONFIG = {
 };
 
 const ADMIN_EMAIL = 'admin@baban.vn';
+// 
 const LEGACY_ADMIN_EMAIL = 'truongquockahnh8526@gmail.com';
 
 const DEFAULT_FISH = [

@@ -149,4 +149,67 @@
     body[data-page="admin"] .form-grid { grid-template-columns: 1fr; }
     body[data-page="admin"] .form-grid textarea { grid-column: span 1; }
   }
+  .hero {
+  background: linear-gradient(135deg, #0b6e4f, #14996e);
+  color: #fff;
+  padding: 48px 20px;
+  border-radius: 12px;
+  text-align: center;
+  margin-bottom: 28px;
+}
+
+.hero-actions {
+  margin-top: 20px;
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.btn-primary, .btn-outline {
+  padding: 10px 20px;
+  border-radius: 8px;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.btn-primary {
+  background: #fff;
+  color: #0b6e4f;
+}
+
+.btn-outline {
+  border: 1.5px solid #fff;
+  color: #fff;
+}
+
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+#searchFish {
+  padding: 10px 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  min-width: 240px;
+}
+
+.features {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+  margin-top: 32px;
+}
+
+.feature-card {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 18px;
+}
 }
