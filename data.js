@@ -12,7 +12,7 @@ const FIREBASE_CONFIG = {
 
 const ADMIN_EMAIL = 'admin@baban.vn';
 // 
-const LEGACY_ADMIN_EMAIL = 'truongquockahnh8526@gmail.com';
+const LEGACY_ADMIN_EMAIL = 'truongquockhanh8526@gmail.com';
 
 const DEFAULT_FISH = [
   { id: 'ca-chep', name: 'Cá Chép', image: 'images/ca-chep.jpg', hot: true, env: 'Ao hồ, sông suối, bè cá', desc: 'Cá chép là loại cá nước ngọt phổ biến, dễ nuôi, sức đề kháng tốt và thường được chọn để thả phóng sanh.', gallery: [] },
