@@ -26,7 +26,6 @@
 
       <div id="msg" class="msg"></div>
 
-      <!-- Form tạo tài khoản (mặc định hiển thị) -->
       <form id="registerForm">
         <div class="form-group">
           <label for="regName">Họ và tên</label>
@@ -43,7 +42,6 @@
         <button type="submit" class="btn-submit">Tạo tài khoản &amp; tiếp tục đánh giá</button>
       </form>
 
-      <!-- Form đăng nhập -->
       <form id="loginForm" style="display:none;">
         <div class="form-group">
           <label for="loginEmail">Email</label>
@@ -54,6 +52,9 @@
           <input type="password" id="loginPass" placeholder="Nhập mật khẩu" required>
         </div>
         <button type="submit" class="btn-submit">Đăng nhập</button>
+        <button type="button" id="forgotBtn" style="width:100%;margin-top:10px;padding:10px;border:1.5px solid #0077b6;background:#fff;color:#0077b6;border-radius:8px;font-weight:bold;cursor:pointer;">
+          Quên mật khẩu? Lấy lại tài khoản
+        </button>
       </form>
     </div>
   </main>
@@ -67,13 +68,33 @@
     const returnUrl = params.get('returnUrl') || 'index.html';
 
     function switchTab(mode) {
-      document.getElementById('msg').textContent = '';
+      const msgEl = document.getElementById('msg');
+      msgEl.textContent = '';
+      msgEl.style.color = '#e63946';
       const isReg = mode === 'register';
       document.getElementById('tabRegister').classList.toggle('active', isReg);
       document.getElementById('tabLogin').classList.toggle('active', !isReg);
       document.getElementById('registerForm').style.display = isReg ? 'block' : 'none';
       document.getElementById('loginForm').style.display = isReg ? 'none' : 'block';
     }
+
+    document.getElementById('forgotBtn').addEventListener('click', async () => {
+      const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+      const msgEl = document.getElementById('msg');
+      if (!email) {
+        msgEl.style.color = '#e63946';
+        msgEl.textContent = 'Vui lòng nhập email đã đăng ký vào ô Email rồi bấm lại.';
+        return;
+      }
+      try {
+        await fbAuth.sendPasswordResetEmail(email);
+        msgEl.style.color = '#2a9d8f';
+        msgEl.textContent = 'Đã gửi link lấy lại tài khoản về email. Vui lòng kiểm tra cả thư rác (Spam).';
+      } catch (err) {
+        msgEl.style.color = '#e63946';
+        msgEl.textContent = 'Không thể gửi email: ' + err.message;
+      }
+    });
 
     document.getElementById('registerForm').addEventListener('submit', async e => {
       e.preventDefault();
@@ -88,6 +109,7 @@
         setSessionCache(normalizeUser({ ...cred.user, displayName: name }));
         window.location.href = returnUrl;
       } catch (err) {
+        msgEl.style.color = '#e63946';
         msgEl.textContent = err.code === 'auth/email-already-in-use'
           ? 'Email này đã tồn tại. Vui lòng chuyển sang Đăng nhập.'
           : 'Không thể tạo tài khoản: ' + err.message;
@@ -106,6 +128,7 @@
         setSessionCache(user);
         window.location.href = (user.role === 'admin' && returnUrl === 'index.html') ? 'admin.html' : returnUrl;
       } catch (err) {
+        msgEl.style.color = '#e63946';
         msgEl.textContent = 'Sai email hoặc mật khẩu!';
       }
     });

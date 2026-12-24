@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chi tiết lịch sử chỉnh sửa - Trại Cá Giống Ba Bàn</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-page="admin">
+
+  <header>
+    <h3>📄 Chi tiết lịch sử chỉnh sửa</h3>
+    <a href="admin.html">⬅ Quay lại Admin</a>
+  </header>
+
+  <div class="container" id="logDetailContainer">
+    <section class="card">Đang tải thông tin chi tiết...</section>
+  </div>
+
+  <button type="button" id="scrollTopBtn" title="Lên đầu trang" onclick="window.scrollTo({ top: 0, behavior: 'auto' })">↑</button>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="data.js"></script>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const logId = params.get('id');
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderLogDetail(log) {
+      const box = document.getElementById('logDetailContainer');
+      if (!log) {
+        box.innerHTML = '<section class="card"><h2>Không tìm thấy bản ghi lịch sử này.</h2><p>Có thể bản ghi đã bị xóa.</p></section>';
+        return;
+      }
+
+      const gallery = Array.isArray(log.galleryImages) ? log.galleryImages : [];
+      box.innerHTML = `
+        <section class="card">
+          <h2>${escapeHtml(log.action)} — ${escapeHtml(log.detail)}</h2>
+          <p><strong>Thời gian:</strong> ${escapeHtml(log.time)}</p>
+          <p><strong>Người thực hiện:</strong> ${escapeHtml(log.userName)} (${escapeHtml(log.userEmail)})</p>
+          ${log.fishName ? `<p><strong>Loài cá:</strong> ${escapeHtml(log.fishName)}</p>` : ''}
+          ${log.env ? `<p><strong>Môi trường nuôi:</strong> ${escapeHtml(log.env)}</p>` : ''}
+          <p><strong>Nội dung chỉnh sửa:</strong> ${escapeHtml(log.changes || log.detail)}</p>
+          ${log.desc ? `<p><strong>Mô tả cá:</strong> ${escapeHtml(log.desc)}</p>` : ''}
+        </section>
+
+        <section class="card">
+          <h2>🖼 Hình ảnh của lần chỉnh sửa này</h2>
+          ${log.mainImage ? `
+            <p><strong>Ảnh đại diện:</strong></p>
+            <img src="${escapeHtml(log.mainImage)}" alt="Ảnh đại diện" style="max-width:340px;width:100%;border-radius:10px;border:1px solid #cbd5e1;margin:8px 0 16px;">
+          ` : '<p style="color:#64748b;">Không có ảnh đại diện đính kèm trong lần chỉnh sửa này.</p>'}
+
+          <p><strong>Các ảnh chi tiết đã cập nhật (${gallery.length} ảnh):</strong></p>
+          ${gallery.length ? `
+            <div class="log-img-grid">
+              ${gallery.map((src, i) => `<img src="${escapeHtml(src)}" alt="Ảnh cập nhật ${i + 1}">`).join('')}
+            </div>
+          ` : '<p style="color:#64748b;margin-top:6px;">Không có ảnh chi tiết đính kèm.</p>'}
+        </section>
+      `;
+    }
+
+    fbAuth.onAuthStateChanged(fbUser => {
+      const user = normalizeUser(fbUser);
+      if (!user || user.role !== 'admin') {
+        document.getElementById('logDetailContainer').innerHTML =
+          '<section class="card" style="color:#e63946;text-align:center;"><h2>⛔ Chỉ Admin mới xem được chi tiết lịch sử.</h2></section>';
+        return;
+      }
+
+      const cached = getLogs().find(x => String(x.id) === String(logId));
+      if (cached) renderLogDetail(cached);
+
+      if (fbDb && logId) {
+        fbDb.ref(`logs/${logId}`).once('value').then(snap => {
+          renderLogDetail(snap.val() || cached || null);
+        });
+      }
+    });
+  </script>
+</body>
+</html>

@@ -11,22 +11,36 @@ const FIREBASE_CONFIG = {
 };
 
 const ADMIN_EMAIL = 'admin@baban.vn';
-// 
 const LEGACY_ADMIN_EMAIL = 'truongquockhanh8526@gmail.com';
 
 const DEFAULT_FISH = [
-  { id: 'ca-chep', name: 'Cá Chép', image: 'images/ca-chep.jpg', hot: true, env: 'Ao hồ, sông suối, bè cá', desc: 'Cá chép là loại cá nước ngọt phổ biến, dễ nuôi, sức đề kháng tốt và thường được chọn để thả phóng sanh.', gallery: [] },
-  { id: 'ca-tam', name: 'Cá Tầm', image: 'images/ca-tam.jpg', hot: true, env: 'Nước chảy, hồ lạnh', desc: 'Cá tầm có giá trị kinh tế cao, thịt thơm ngon.', gallery: [] },
-  { id: 'ca-ro-phi', name: 'Cá Rô Phi', image: 'images/ca-ro-phi.jpg', hot: true, env: 'Ao đất, bè cá', desc: 'Cá rô phi lớn nhanh, dễ thích nghi với nhiều nguồn nước.', gallery: [] },
-  { id: 'ca-tra', name: 'Cá Tra', image: 'images/ca-tra.jpg', hot: true, env: 'Ao bùn, sông rạch', desc: 'Giống cá tra khỏe mạnh, tỷ lệ sống cao, thích hợp nuôi công nghiệp và hộ gia đình.', gallery: [] },
-  { id: 'ca-basa', name: 'Cá Basa', image: 'images/ca-basa.jpg', hot: true, env: 'Bè cá, ao nuôi', desc: 'Thịt trắng, thơm, được ưa chuộng tại khu vực miền Tây.', gallery: [] },
-  { id: 'ca-loc', name: 'Cá Lóc', image: 'images/ca-loc.jpg', hot: true, env: 'Ao đất, bể bạt', desc: 'Cá lóc giống đồng đều, ăn mạnh, mau thu hoạch.', gallery: [] },
-  { id: 'ca-dieu-hong', name: 'Cá Diêu Hồng', image: 'images/ca-dieu-hong.jpg', hot: true, env: 'Bè sông, ao nước sạch', desc: 'Màu sắc đẹp, thịt chắc ngọt, dễ tiêu thụ.', gallery: [] },
-  { id: 'ca-tre', name: 'Cá Trê', image: 'images/ca-tre.jpg', hot: true, env: 'Ao đất, mương vườn', desc: 'Dễ nuôi, chịu phèn tốt, ít bệnh.', gallery: [] },
-  { id: 'ca-tai-tuong', name: 'Cá Tai Tượng', image: 'images/ca-tai-tuong.jpg', hot: true, env: 'Ao vườn, bể kiểng', desc: 'Thường nuôi kết hợp làm kinh tế hoặc cá cảnh.', gallery: [] },
-  { id: 'ca-me', name: 'Cá Mè', image: 'images/ca-me.jpg', hot: true, env: 'Ao hồ lớn', desc: 'Giúp lọc nước tự nhiên, nuôi ghép rất hiệu quả.', gallery: [] },
-  { id: 'ca-tram-co', name: 'Cá Trắm Cỏ', image: 'images/ca-tram-co.jpg', hot: false, env: 'Ao hồ nhiều cỏ', desc: 'Ăn thức ăn thực vật, chi phí nuôi thấp.', gallery: [] },
-  { id: 'ca-ro-dong', name: 'Cá Rô Đồng', image: 'images/ca-ro-dong.jpg', hot: false, env: 'Ao đất, ruộng lúa', desc: 'Thịt dai ngon, kháng bệnh tốt.', gallery: [] }
+  { id: 'ca-chep', name: 'Cá Chép', image: 'images/ca-chep.jpg', hot: true, hidden: false, env: 'Ao hồ, sông suối, bè cá', desc: 'Cá chép là loại cá nước ngọt phổ biến, dễ nuôi, sức đề kháng tốt và thường được chọn để thả phóng sanh.', gallery: [] },
+  { id: 'ca-tam', name: 'Cá Tầm', image: 'images/ca-tam.jpg', hot: true, hidden: false, env: 'Nước chảy, hồ lạnh', desc: 'Cá tầm có giá trị kinh tế cao, thịt thơm ngon.', gallery: [] },
+  { id: 'ca-ro-phi', name: 'Cá Rô Phi', image: 'images/ca-ro-phi.jpg', hot: true, hidden: false, env: 'Ao đất, bè cá', desc: 'Cá rô phi lớn nhanh, dễ thích nghi với nhiều nguồn nước.', gallery: [] },
+  { id: 'ca-tra', name: 'Cá Tra', image: 'images/ca-tra.jpg', hot: true, hidden: false, env: 'Ao bùn, sông rạch', desc: 'Giống cá tra khỏe mạnh, tỷ lệ sống cao, thích hợp nuôi công nghiệp và hộ gia đình.', gallery: [] },
+  { id: 'ca-basa', name: 'Cá Basa', image: 'images/ca-basa.jpg', hot: true, hidden: false, env: 'Bè cá, ao nuôi', desc: 'Thịt trắng, thơm, được ưa chuộng tại khu vực miền Tây.', gallery: [] },
+  { id: 'ca-loc', name: 'Cá Lóc', image: 'images/ca-loc.jpg', hot: true, hidden: false, env: 'Ao đất, bể bạt', desc: 'Cá lóc giống đồng đều, ăn mạnh, mau thu hoạch.', gallery: [] },
+  { id: 'ca-dieu-hong', name: 'Cá Diêu Hồng', image: 'images/ca-dieu-hong.jpg', hot: true, hidden: false, env: 'Bè sông, ao nước sạch', desc: 'Màu sắc đẹp, thịt chắc ngọt, dễ tiêu thụ.', gallery: [] },
+  { id: 'ca-tre', name: 'Cá Trê', image: 'images/ca-tre.jpg', hot: true, hidden: false, env: 'Ao đất, mương vườn', desc: 'Dễ nuôi, chịu phèn tốt, ít bệnh.', gallery: [] },
+  { id: 'ca-tai-tuong', name: 'Cá Tai Tượng', image: 'images/ca-tai-tuong.jpg', hot: true, hidden: false, env: 'Ao vườn, bể kiểng', desc: 'Thường nuôi kết hợp làm kinh tế hoặc cá cảnh.', gallery: [] },
+  { id: 'ca-me', name: 'Cá Mè', image: 'images/ca-me.jpg', hot: true, hidden: false, env: 'Ao hồ lớn', desc: 'Giúp lọc nước tự nhiên, nuôi ghép rất hiệu quả.', gallery: [] },
+  { id: 'ca-tram-co', name: 'Cá Trắm Cỏ', image: 'images/ca-tram-co.jpg', hot: false, hidden: false, env: 'Ao hồ nhiều cỏ', desc: 'Ăn thức ăn thực vật, chi phí nuôi thấp.', gallery: [] },
+  { id: 'ca-ro-dong', name: 'Cá Rô Đồng', image: 'images/ca-ro-dong.jpg', hot: false, hidden: false, env: 'Ao đất, ruộng lúa', desc: 'Thịt dai ngon, kháng bệnh tốt.', gallery: [] }
+];
+
+const DEFAULT_ENVIRONMENTS = [
+  'Ao hồ, sông suối, bè cá',
+  'Nước chảy, hồ lạnh',
+  'Ao đất, bè cá',
+  'Ao bùn, sông rạch',
+  'Bè cá, ao nuôi',
+  'Ao đất, bể bạt',
+  'Bè sông, ao nước sạch',
+  'Ao đất, mương vườn',
+  'Ao vườn, bể kiểng',
+  'Ao hồ lớn',
+  'Ao hồ nhiều cỏ',
+  'Ao đất, ruộng lúa'
 ];
 
 if (typeof firebase !== 'undefined' && !firebase.apps.length) {
@@ -41,7 +55,9 @@ const CACHE_KEYS = {
   SESSION: 'bb_fb_session',
   FISH: 'bb_fb_fish_cache',
   REVIEWS: 'bb_fb_reviews_cache',
-  LOGS: 'bb_fb_logs_cache'
+  LOGS: 'bb_fb_logs_cache',
+  ENVS: 'bb_fb_envs_cache',
+  STAFF: 'bb_fb_staff_cache'
 };
 
 function isAdminEmail(email) {
@@ -109,7 +125,7 @@ async function saveFishList(list) {
   if (!fbDb) return;
   const mapObj = {};
   list.forEach((item, index) => {
-    mapObj[item.id] = { ...item, order: index };
+    mapObj[item.id] = { ...item, order: index, hidden: Boolean(item.hidden), gallery: Array.isArray(item.gallery) ? item.gallery : [] };
   });
   await fbDb.ref('fish').set(mapObj);
 }
@@ -119,20 +135,48 @@ function subscribeFishList(onChange) {
   fbDb.ref('fish').on('value', snap => {
     const val = snap.val();
     if (!val) {
-      // Nếu trên Firebase chưa có dữ liệu, chỉ hiển thị danh sách mẫu tạm ở máy,
-      // KHÔNG tự ý ghi lên /fish khi chưa xác thực Admin
       onChange(getFishList());
       return;
     }
     const list = Object.values(val)
       .filter(Boolean)
+      .map(item => ({ ...item, hidden: Boolean(item.hidden), gallery: Array.isArray(item.gallery) ? item.gallery : [] }))
       .sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
     localStorage.setItem(CACHE_KEYS.FISH, JSON.stringify(list));
     onChange(list);
   });
 }
 
-// --- Lịch sử chỉnh sửa ---
+// --- Môi trường nuôi ---
+function getEnvironmentsList() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(CACHE_KEYS.ENVS) || '[]');
+    return Array.isArray(parsed) && parsed.length ? parsed : DEFAULT_ENVIRONMENTS;
+  } catch {
+    return DEFAULT_ENVIRONMENTS;
+  }
+}
+
+async function addEnvironmentOption(envName) {
+  const clean = String(envName || '').trim();
+  if (!clean) return getEnvironmentsList();
+  const list = [...new Set([...getEnvironmentsList(), clean])];
+  localStorage.setItem(CACHE_KEYS.ENVS, JSON.stringify(list));
+  if (fbDb) await fbDb.ref('environments').set(list);
+  return list;
+}
+
+function subscribeEnvironments(onChange) {
+  if (!fbDb) return onChange(getEnvironmentsList());
+  fbDb.ref('environments').on('value', snap => {
+    const val = snap.val();
+    const list = Array.isArray(val) && val.length ? val : getEnvironmentsList();
+    localStorage.setItem(CACHE_KEYS.ENVS, JSON.stringify(list));
+    onChange(list);
+  });
+}
+
+// --- Lịch sử chỉnh sửa (kèm snapshot ảnh & chi tiết) ---
 function getLogs() {
   try {
     return JSON.parse(localStorage.getItem(CACHE_KEYS.LOGS) || '[]');
@@ -141,28 +185,94 @@ function getLogs() {
   }
 }
 
-async function addLog(action, detail) {
+async function addLog(action, detail, meta = {}) {
   const user = getCurrentUser();
   const now = new Date();
+  const logId = 'log-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
   const entry = {
-    id: Date.now(),
+    id: logId,
     userName: user ? user.name : 'Không rõ',
     userEmail: user ? user.email : '',
     action,
     detail,
+    fishId: meta.fishId || '',
+    fishName: meta.fishName || '',
+    env: meta.env || '',
+    hot: Boolean(meta.hot),
+    hidden: Boolean(meta.hidden),
+    desc: meta.desc || '',
+    mainImage: meta.mainImage || '',
+    galleryImages: Array.isArray(meta.galleryImages) ? meta.galleryImages : [],
+    changes: meta.changes || detail,
+    timestamp: now.toISOString(),
     time: now.toLocaleTimeString('vi-VN', { hour12: false }) + ' - ' + now.toLocaleDateString('vi-VN')
   };
   const next = [entry, ...getLogs()].slice(0, 200);
   localStorage.setItem(CACHE_KEYS.LOGS, JSON.stringify(next));
-  if (fbDb) await fbDb.ref('logs').push(entry);
+  if (fbDb) await fbDb.ref(`logs/${logId}`).set(entry);
+  return entry;
+}
+
+// Xóa 1 lịch sử — KHÔNG ghi thêm bất kỳ log xóa nào
+async function deleteLogEntry(logId) {
+  const user = getCurrentUser();
+  if (!user || user.role !== 'admin') throw new Error('Chỉ Admin mới có quyền xóa lịch sử.');
+  const next = getLogs().filter(item => String(item.id) !== String(logId));
+  localStorage.setItem(CACHE_KEYS.LOGS, JSON.stringify(next));
+  if (fbDb) await fbDb.ref(`logs/${logId}`).remove();
 }
 
 function subscribeLogs(onChange) {
   if (!fbDb) return onChange(getLogs());
   fbDb.ref('logs').limitToLast(200).on('value', snap => {
     const val = snap.val() || {};
-    const list = Object.values(val).reverse();
+    const list = Object.entries(val)
+      .map(([key, item]) => ({ ...(item || {}), id: key }))
+      .sort((a, b) => String(b.timestamp || b.id || '').localeCompare(String(a.timestamp || a.id || '')));
     localStorage.setItem(CACHE_KEYS.LOGS, JSON.stringify(list));
+    onChange(list);
+  });
+}
+
+// --- Nhân viên & ghi chú nội bộ ---
+function getStaffNotes() {
+  try {
+    return JSON.parse(localStorage.getItem(CACHE_KEYS.STAFF) || '[]');
+  } catch {
+    return [];
+  }
+}
+
+async function saveStaffNote(item) {
+  const list = getStaffNotes();
+  const id = item.id || ('staff-' + Date.now());
+  const entry = {
+    id,
+    name: item.name,
+    role: item.role || 'Nhân viên',
+    phone: item.phone || '',
+    note: item.note || '',
+    updatedAt: new Date().toLocaleString('vi-VN')
+  };
+  const idx = list.findIndex(x => x.id === id);
+  if (idx >= 0) list[idx] = entry;
+  else list.unshift(entry);
+  localStorage.setItem(CACHE_KEYS.STAFF, JSON.stringify(list));
+  if (fbDb) await fbDb.ref(`staff_notes/${id}`).set(entry);
+}
+
+async function deleteStaffNote(id) {
+  const next = getStaffNotes().filter(x => x.id !== id);
+  localStorage.setItem(CACHE_KEYS.STAFF, JSON.stringify(next));
+  if (fbDb) await fbDb.ref(`staff_notes/${id}`).remove();
+}
+
+function subscribeStaffNotes(onChange) {
+  if (!fbDb) return onChange(getStaffNotes());
+  fbDb.ref('staff_notes').on('value', snap => {
+    const val = snap.val() || {};
+    const list = Object.values(val);
+    localStorage.setItem(CACHE_KEYS.STAFF, JSON.stringify(list));
     onChange(list);
   });
 }
@@ -200,5 +310,5 @@ async function deleteReviewFirebase(fishId, reviewId) {
   if (!user || user.role !== 'admin') throw new Error('Chỉ Admin mới có quyền xóa đánh giá.');
   if (!fbDb) return;
   await fbDb.ref(`reviews/${fishId}/${reviewId}`).remove();
-  await addLog('Xóa đánh giá', `Xóa đánh giá (${reviewId}) tại "${fishId}"`);
+  await addLog('Xóa đánh giá', `Xóa đánh giá (${reviewId}) tại "${fishId}"`, { fishId });
 }

@@ -8,7 +8,6 @@
 </head>
 <body data-page="home">
 
-  <!-- Thanh điều hướng tài khoản -->
   <div class="auth-bar" id="authBar"></div>
 
   <header>
@@ -25,8 +24,17 @@
 
     <section class="products">
       <h2 style="text-align: center;">🐟 Danh sách Cá Giống</h2>
+
       <div class="search-wrapper">
         <input type="text" id="searchFish" placeholder="🔍 Nhập tên loại cá giống cần tìm...">
+        <select id="envFilter" title="Lọc theo môi trường nuôi hiện có">
+          <option value="">🌍 Tất cả môi trường nuôi</option>
+        </select>
+      </div>
+
+      <div class="filter-tabs" id="homeHotTabs">
+        <button type="button" class="filter-tab-btn active" id="tabHotBtn" onclick="setHomeCategory('hot')">🔥 Cá bán chạy</button>
+        <button type="button" class="filter-tab-btn" id="tabNormalBtn" onclick="setHomeCategory('normal')">🐟 Cá khác</button>
       </div>
 
       <div class="fish-scroll-box">
@@ -44,10 +52,13 @@
   </main>
 
   <footer>
-    <p>© 2025 Trại Cá Giống Ba Bàn</p>
+    <p>© 2026 Trại Cá Giống Ba Bàn</p>
   </footer>
 
-  <!-- Modal Đăng nhập / Đăng ký -->
+  <!-- Nút quay lại đầu trang (mờ mặc định, sáng khi di chuột vào) -->
+  <button type="button" id="scrollTopBtn" title="Lên đầu trang" onclick="window.scrollTo({ top: 0, behavior: 'auto' })">↑</button>
+
+  <!-- Modal Đăng nhập / Đăng ký / Quên mật khẩu -->
   <div class="modal-overlay" id="authModal">
     <div class="modal-box">
       <div class="modal-tabs">
@@ -60,6 +71,9 @@
         <input type="email" id="loginEmail" placeholder="Email" required>
         <input type="password" id="loginPass" placeholder="Mật khẩu" required>
         <button type="submit" class="primary">Đăng nhập</button>
+        <button type="button" id="forgotHomeBtn" onclick="handleHomeForgotPassword()" style="width:100%;margin-top:8px;padding:8px;border:1px solid #0077b6;background:#fff;color:#0077b6;border-radius:8px;cursor:pointer;font-weight:bold;">
+          Quên mật khẩu? Lấy lại tài khoản
+        </button>
       </form>
 
       <form id="registerForm" style="display:none;">
@@ -79,7 +93,9 @@
   <script src="data.js"></script>
   <script>
     const searchInput = document.getElementById('searchFish');
+    const envFilter = document.getElementById('envFilter');
     let latestFishList = getFishList();
+    let homeCategory = 'hot';
 
     function escapeHtml(str) {
       return String(str ?? '')
@@ -87,6 +103,21 @@
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
+    }
+
+    function setHomeCategory(cat) {
+      homeCategory = cat;
+      document.getElementById('tabHotBtn').classList.toggle('active', cat === 'hot');
+      document.getElementById('tabNormalBtn').classList.toggle('active', cat === 'normal');
+      renderFish(searchInput.value, latestFishList);
+    }
+
+    function populateEnvFilter(envs) {
+      const currentVal = envFilter.value;
+      const merged = [...new Set([...(envs || []), ...latestFishList.map(f => f.env).filter(Boolean)])];
+      envFilter.innerHTML = '<option value="">🌍 Tất cả môi trường nuôi</option>' +
+        merged.map(env => `<option value="${escapeHtml(env)}">${escapeHtml(env)}</option>`).join('');
+      envFilter.value = currentVal;
     }
 
     function renderAuthBar() {
@@ -109,13 +140,24 @@
     function renderFish(filter = '', sourceList = latestFishList) {
       const container = document.getElementById('fishList');
       const keyword = removeVietnameseTones(filter.trim());
+      const selectedEnv = envFilter.value;
+      const isSearching = keyword.length > 0;
+      document.getElementById('homeHotTabs').style.opacity = isSearching ? '0.45' : '1';
+
       container.innerHTML = '';
       let count = 0;
 
-      const sorted = [...(sourceList || [])].sort((a, b) => (b.hot === true) - (a.hot === true));
+      (sourceList || []).forEach(fish => {
+        if (fish.hidden) return;
+        if (selectedEnv && fish.env !== selectedEnv) return;
 
-      sorted.forEach(fish => {
-        if (!removeVietnameseTones(fish.name).includes(keyword)) return;
+        if (isSearching) {
+          if (!removeVietnameseTones(fish.name).includes(keyword)) return;
+        } else {
+          if (homeCategory === 'hot' && !fish.hot) return;
+          if (homeCategory === 'normal' && fish.hot) return;
+        }
+
         count++;
         const a = document.createElement('a');
         a.className = 'fish-item';
@@ -124,6 +166,7 @@
           ${fish.hot ? '<span class="badge-hot">Bán chạy</span>' : ''}
           <img src="${escapeHtml(fish.image)}" alt="${escapeHtml(fish.name)}" onerror="this.src='https://via.placeholder.com/200x130?text=Chua+co+anh'">
           <span class="fish-name">${escapeHtml(fish.name)}</span>
+          <span class="fish-env-tag">${escapeHtml(fish.env || '')}</span>
         `;
         container.appendChild(a);
       });
@@ -132,6 +175,7 @@
     }
 
     searchInput.addEventListener('input', e => renderFish(e.target.value, latestFishList));
+    envFilter.addEventListener('change', () => renderFish(searchInput.value, latestFishList));
 
     function openAuthModal(tab) {
       document.getElementById('authModal').style.display = 'flex';
@@ -143,11 +187,31 @@
     }
 
     function switchAuthTab(tab) {
-      document.getElementById('authMsg').textContent = '';
+      const msg = document.getElementById('authMsg');
+      msg.textContent = '';
+      msg.style.color = '#e63946';
       document.getElementById('tabLogin').classList.toggle('active', tab === 'login');
       document.getElementById('tabRegister').classList.toggle('active', tab === 'register');
       document.getElementById('loginForm').style.display = tab === 'login' ? 'block' : 'none';
       document.getElementById('registerForm').style.display = tab === 'register' ? 'block' : 'none';
+    }
+
+    async function handleHomeForgotPassword() {
+      const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+      const msgEl = document.getElementById('authMsg');
+      if (!email) {
+        msgEl.style.color = '#e63946';
+        msgEl.textContent = 'Vui lòng nhập Email đã đăng ký vào ô Email trước.';
+        return;
+      }
+      try {
+        await fbAuth.sendPasswordResetEmail(email);
+        msgEl.style.color = '#2a9d8f';
+        msgEl.textContent = 'Đã gửi link đặt lại mật khẩu. Vui lòng kiểm tra hộp thư (cả Spam).';
+      } catch (err) {
+        msgEl.style.color = '#e63946';
+        msgEl.textContent = 'Không gửi được email: ' + err.message;
+      }
     }
 
     document.getElementById('loginForm').addEventListener('submit', async e => {
@@ -161,6 +225,7 @@
         closeAuthModal();
         renderAuthBar();
       } catch (err) {
+        msgEl.style.color = '#e63946';
         msgEl.textContent = 'Sai email hoặc mật khẩu!';
       }
     });
@@ -178,6 +243,7 @@
         closeAuthModal();
         renderAuthBar();
       } catch (err) {
+        msgEl.style.color = '#e63946';
         msgEl.textContent = err.code === 'auth/email-already-in-use'
           ? 'Email này đã được đăng ký!'
           : 'Không thể tạo tài khoản: ' + err.message;
@@ -193,9 +259,12 @@
       renderAuthBar();
     }
 
+    populateEnvFilter(getEnvironmentsList());
     renderFish('', latestFishList);
+    subscribeEnvironments(populateEnvFilter);
     subscribeFishList(list => {
       latestFishList = list;
+      populateEnvFilter(getEnvironmentsList());
       renderFish(searchInput.value, latestFishList);
     });
   </script>
