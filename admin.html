@@ -17,10 +17,11 @@
   </header>
 
   <div class="container" id="adminContent">
-    <!-- Thanh chuyển 2 trang + nút mở lịch sử riêng -->
+    <!-- Thanh chuyển 3 trang + nút mở lịch sử riêng -->
     <div class="admin-nav-tabs">
       <button type="button" class="filter-tab-btn active" id="navFishBtn" onclick="switchAdminPage('fish')">🐟 Trang 1: Chỉnh sửa cá</button>
       <button type="button" class="filter-tab-btn" id="navStaffBtn" onclick="switchAdminPage('staff')">👥 Trang 2: Nhân viên &amp; Ghi chú</button>
+      <button type="button" class="filter-tab-btn" id="navEnvBtn" onclick="switchAdminPage('env')">🌍 Trang 3: Môi trường nuôi</button>
       <button type="button" class="filter-tab-btn" id="toggleHistoryBtn" onclick="toggleHistorySection()">🕒 Mở lịch sử chỉnh sửa</button>
     </div>
 
@@ -41,7 +42,7 @@
 
             <div class="upload-box">
               <label for="fishMainImageFile" style="display:block;font-size:13px;font-weight:bold;color:#023e8a;margin-bottom:6px;">
-                1. Ảnh đại diện (hiển thị bên ngoài)
+1. Ảnh đại diện (hiển thị bên ngoài)
               </label>
               <input type="file" id="fishMainImageFile" accept="image/*">
               <div class="preview-row">
@@ -52,7 +53,7 @@
 
             <div class="upload-box">
               <label for="fishGalleryFiles" style="display:block;font-size:13px;font-weight:bold;color:#023e8a;margin-bottom:6px;">
-                2. Thêm nhiều ảnh chi tiết (khung bên phải trang chi tiết)
+2. Thêm nhiều ảnh chi tiết (khung bên phải trang chi tiết)
               </label>
               <input type="file" id="fishGalleryFiles" accept="image/*" multiple>
               <div id="galleryPreview" class="gallery-preview-grid"></div>
@@ -74,26 +75,6 @@
             <button type="button" class="btn" onclick="resetForm()" id="cancelEditBtn" style="display:none;background:#e2e8f0;">Hủy sửa</button>
           </div>
         </form>
-      </section>
-
-      <!-- Quản lý danh mục môi trường nuôi -->
-      <section class="card">
-        <h2>🌍 Quản lý danh mục môi trường nuôi</h2>
-        <div class="env-row" style="margin-bottom:12px;">
-          <input type="text" id="manageEnvInput" placeholder="Nhập tên môi trường nuôi mới..." style="flex:1;padding:10px;border:1.5px solid #cbd5e1;border-radius:8px;">
-          <button type="button" class="btn btn-primary" onclick="handleCreateEnvFromManager()">+ Thêm môi trường</button>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Tên môi trường nuôi</th>
-                <th style="width:180px;">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody id="envTableBody"></tbody>
-          </table>
-        </div>
       </section>
 
       <section class="card">
@@ -163,6 +144,28 @@
       </section>
     </div>
 
+    <!-- TRANG 3: QUẢN LÝ DANH MỤC MÔI TRƯỜNG NUÔI -->
+    <div id="pageEnv" style="display:none;">
+      <section class="card">
+        <h2>🌍 Quản lý danh mục môi trường nuôi</h2>
+        <div class="env-row" style="margin-bottom:12px;">
+          <input type="text" id="manageEnvInput" placeholder="Nhập tên môi trường nuôi mới..." style="flex:1;padding:10px;border:1.5px solid #cbd5e1;border-radius:8px;">
+          <button type="button" class="btn btn-primary" onclick="handleCreateEnvFromManager()">+ Thêm môi trường</button>
+        </div>
+        <div class="admin-fish-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Tên môi trường nuôi</th>
+                <th style="width:180px;">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="envTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
     <!-- MỤC RIÊNG: LỊCH SỬ CHỈNH SỬA (MẶC ĐỊNH ẨN) -->
     <section class="card" id="historySection" style="display:none;">
       <h2>🕒 Lịch sử chỉnh sửa (bấm vào từng dòng để xem chi tiết &amp; ảnh)</h2>
@@ -218,11 +221,13 @@
     }
 
     function switchAdminPage(page) {
-      const isFish = page === 'fish';
-      document.getElementById('pageFish').style.display = isFish ? 'block' : 'none';
-      document.getElementById('pageStaff').style.display = isFish ? 'none' : 'block';
-      document.getElementById('navFishBtn').classList.toggle('active', isFish);
-      document.getElementById('navStaffBtn').classList.toggle('active', !isFish);
+      document.getElementById('pageFish').style.display = page === 'fish' ? 'block' : 'none';
+      document.getElementById('pageStaff').style.display = page === 'staff' ? 'block' : 'none';
+      document.getElementById('pageEnv').style.display = page === 'env' ? 'block' : 'none';
+
+      document.getElementById('navFishBtn').classList.toggle('active', page === 'fish');
+      document.getElementById('navStaffBtn').classList.toggle('active', page === 'staff');
+      document.getElementById('navEnvBtn').classList.toggle('active', page === 'env');
     }
 
     function toggleHistorySection() {
