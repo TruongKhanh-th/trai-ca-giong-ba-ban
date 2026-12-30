@@ -348,29 +348,39 @@
 
     function clearGalleryImages() {
       currentGalleryImages = [];
+      pendingGalleryFiles = [];
       document.getElementById('fishGalleryFiles').value = '';
+      document.getElementById('fishGalleryUrls').value = '';
       renderGalleryPreview();
     }
 
-    document.getElementById('fishMainImageFile').addEventListener('change', async e => {
+    document.getElementById('fishMainImageFile').addEventListener('change', e => {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
-      currentMainImage = await compressImageFile(file, 640, 0.65);
+      pendingMainFile = file;
+      currentMainImage = URL.createObjectURL(file);
       document.getElementById('fishImagePreview').src = currentMainImage;
-      document.getElementById('fishImageInfo').textContent = `Đã chọn: ${file.name}`;
+      document.getElementById('fishImageInfo').textContent = `Sẽ tải lên Cloudinary: ${file.name}`;
       document.getElementById('fishImageInfo').style.color = '#2a9d8f';
     });
 
-    document.getElementById('fishGalleryFiles').addEventListener('change', async e => {
-      const files = [...(e.target.files || [])].filter(f => f.type.startsWith('image/'));
-      for (const file of files) {
-        const dataUrl = await compressImageFile(file, 520, 0.58);
-        currentGalleryImages.push(dataUrl);
-      }
-      renderGalleryPreview();
+    document.getElementById('fishMainImageUrl').addEventListener('input', e => {
+      const url = e.target.value.trim();
+      if (!url) return;
+      pendingMainFile = null;
+      currentMainImage = url;
+      document.getElementById('fishImagePreview').src = url;
+      document.getElementById('fishImageInfo').textContent = 'Đang dùng URL ảnh nhập tay';
+      document.getElementById('fishImageInfo').style.color = '#0077b6';
     });
 
-    document.getElementById('adminSearchFish').addEventListener('input', () => renderTable());
+    document.getElementById('fishGalleryFiles').addEventListener('change', e => {
+      const files = [...(e.target.files || [])].filter(f => f.type.startsWith('image/'));
+      pendingGalleryFiles.push(...files);
+      const previews = files.map(f => URL.createObjectURL(f));
+      currentGalleryImages.push(...previews);
+      renderGalleryPreview();
+    });
 
     function renderTable() {
       const tbody = document.getElementById('fishTableBody');
@@ -559,22 +569,6 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    async function deleteFish(id) {
-      const f = latestFishList.find(x => x.id === id);
-      if (!f || !confirm(`Bạn có chắc muốn xóa "${f.name}"?`)) return;
-      const nextList = latestFishList.filter(x => x.id !== id);
-      latestFishList = nextList;
-      renderTable();
-      await saveFishList(nextList);
-      await addLog('Xóa cá', `Xóa loài cá "${f.name}"`, {
-        fishId: f.id,
-        fishName: f.name,
-        mainImage: f.image,
-        galleryImages: f.gallery || [],
-        changes: `Đã xóa loài cá "${f.name}" khỏi danh sách.`
-      });
-    }
-
     function resetForm() {
       document.getElementById('fishForm').reset();
       document.getElementById('editId').value = '';
@@ -582,8 +576,6 @@
       pendingGalleryFiles = [];
       currentMainImage = '';
       currentGalleryImages = [];
-      document.getElementById('fishMainImageUrl').value = '';
-      document.getElementById('fishGalleryUrls').value = '';
       document.getElementById('fishImagePreview').src = PREVIEW_PLACEHOLDER;
       document.getElementById('fishImageInfo').textContent = 'Thêm mới cần chọn ảnh hoặc dán URL';
       document.getElementById('fishImageInfo').style.color = '#64748b';

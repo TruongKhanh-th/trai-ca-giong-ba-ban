@@ -93,23 +93,27 @@
         .replace(/"/g, '&quot;');
     }
 
-    function buildSubPhotoList(item, mainSrc) {
-      if (!item) return [];
-      const candidates = [
-        ...(Array.isArray(item.gallery) ? item.gallery : []),
-        `images/${item.id}-1.jpg`,
-        `images/${item.id}-2.jpg`,
-        `images/${item.id}-3.jpg`,
-        `images/${item.id}-4.jpg`,
-        `images/${item.id}-5.jpg`,
-        `images/${item.id}-6.jpg`,
-        `images/${item.id}-7.jpg`,
-        `images/${item.id}-8.jpg`,
-        `images/${item.id}-9.jpg`
-      ].filter(Boolean);
+   function buildSubPhotoList(item, mainSrc) {
+  if (!item) return [];
+  const safeCheck = typeof isSafeImageUrl === 'function'
+    ? isSafeImageUrl
+    : (src => typeof src === 'string' && (/^https?:\/\//i.test(src.trim()) || /^images\/[a-z0-9._/-]+$/i.test(src.trim())));
 
-      return [...new Set(candidates)].filter(src => src !== mainSrc);
-    }
+  const candidates = [
+    ...(Array.isArray(item.gallery) ? item.gallery : []),
+    `images/${item.id}-1.jpg`,
+    `images/${item.id}-2.jpg`,
+    `images/${item.id}-3.jpg`,
+    `images/${item.id}-4.jpg`,
+    `images/${item.id}-5.jpg`,
+    `images/${item.id}-6.jpg`,
+    `images/${item.id}-7.jpg`,
+    `images/${item.id}-8.jpg`,
+    `images/${item.id}-9.jpg`
+  ].filter(safeCheck);
+
+  return [...new Set(candidates)].filter(src => src !== mainSrc);
+}
 
     function renderMedia() {
       const mediaSection = document.getElementById('fishMediaSection');
@@ -130,11 +134,13 @@
       const sideEl = document.getElementById('sideGallery');
       if (!subPhotos.length) {
         sideEl.innerHTML = '<div style="font-size:13px;color:#64748b;padding:8px;">Chưa có ảnh minh họa bổ sung cho loài cá này.</div>';
-      } else {
+    } else {
         sideEl.innerHTML = subPhotos.map((src, i) => `
           <img class="side-thumb"
                src="${escapeHtml(src)}"
                alt="Ảnh minh họa ${escapeHtml(fish.name)} ${i + 1}"
+               loading="lazy"
+               decoding="async"
                onclick="openLightboxFromSub(${i})"
                onerror="this.remove()">
         `).join('');

@@ -164,9 +164,10 @@
         const a = document.createElement('a');
         a.className = 'fish-item';
         a.href = `chi_tiet.html?id=${encodeURIComponent(fish.id)}`;
+        const thumbSrc = optimizeImageUrl(fish.image, 360);
         a.innerHTML = `
           ${fish.hot ? '<span class="badge-hot">Bán chạy</span>' : ''}
-          <img src="${escapeHtml(fish.image)}" alt="${escapeHtml(fish.name)}" onerror="this.src='https://via.placeholder.com/200x130?text=Chua+co+anh'">
+          <img src="${escapeHtml(thumbSrc)}" alt="${escapeHtml(fish.name)}" loading="lazy" decoding="async" onerror="this.src='https://via.placeholder.com/200x130?text=Chua+co+anh'">
           <span class="fish-name">${escapeHtml(fish.name)}</span>
           <span class="fish-env-tag">${escapeHtml(fish.env || '')}</span>
         `;
