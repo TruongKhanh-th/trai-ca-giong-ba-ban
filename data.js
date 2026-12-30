@@ -10,6 +10,12 @@ const FIREBASE_CONFIG = {
   measurementId: 'G-WE9MJJBPJW'
 };
 
+const CLOUDINARY_CONFIG = {
+  cloudName: 'YOUR_CLOUD_NAME',
+  uploadPreset: 'YOUR_UNSIGNED_PRESET',
+  folder: 'traicababan/fish'
+};
+
 const ADMIN_EMAIL = 'admin@baban.vn';
 const LEGACY_ADMIN_EMAIL = 'truongquockhanh8526@gmail.com';
 
@@ -47,12 +53,102 @@ const CACHE_KEYS = {
   STAFF: 'bb_fb_staff_cache'
 };
 
-function safeSetCache(key, value) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch (err) {
-    console.warn(`Bỏ qua cache localStorage (${key}) do đầy bộ nhớ:`, err);
+let quotaWarnedKeys = new Set();
+
+function isSafeImageUrl(url) {
+  if (typeof url !== 'string') return false;
+  const trimmed = url.trim();
+  return /^https?:\/\//i.test(trimmed) || /^images\/[a-z0-9._/-]+$/i.test(trimmed);
+}
+
+function optimizeImageUrl(url, width = 400) {
+  if (!url || typeof url !== 'string') return '';
+  if (url.includes('res.cloudinary.com') && url.includes('/image/upload/') && !url.includes('/upload/f_auto')) {
+    return url.replace('/image/upload/', `/image/upload/f_auto,q_auto,w_${width}/`);
   }
+  return url;
+}
+
+async function uploadImageToCloudinary(fileOrDataUrl, subFolder = '') {
+  if (!fileOrDataUrl) return '';
+  if (typeof fileOrDataUrl === 'string' && isSafeImageUrl(fileOrDataUrl)) {
+    return fileOrDataUrl.trim();
+  }
+  if (!CLOUDINARY_CONFIG.cloudName || CLOUDINARY_CONFIG.cloudName === 'YOUR_CLOUD_NAME') {
+    throw new Error('Chưa cấu hình CLOUDINARY_CONFIG.cloudName trong data.js');
+  }
+  if (!CLOUDINARY_CONFIG.uploadPreset || CLOUDINARY_CONFIG.uploadPreset === 'YOUR_UNSIGNED_PRESET') {
+    throw new Error('Chưa cấu hình CLOUDINARY_CONFIG.uploadPreset trong data.js');
+  }
+
+  const formData = new FormData();
+  formData.append('file', fileOrDataUrl);
+  formData.append('upload_preset', CLOUDINARY_CONFIG.uploadPreset);
+  const folder = subFolder ? `${CLOUDINARY_CONFIG.folder}/${subFolder}` : CLOUDINARY_CONFIG.folder;
+  formData.append('folder', folder);
+
+  const endpoint = `https://api.cloudinary.com/v1_1/${encodeURIComponent(CLOUDINARY_CONFIG.cloudName)}/image/upload`;
+  const res = await fetch(endpoint, { method: 'POST', body: formData });
+  if (!res.ok) {
+    throw new Error(`Upload Cloudinary thất bại (HTTP ${res.status})`);
+  }
+  const data = await res.json();
+  if (!data.secure_url) {
+    throw new Error('Cloudinary không trả về secure_url');
+  }
+  return data.secure_url;
+}
+
+function toLightweightFishCache(list) {
+  return (Array.isArray(list) ? list : []).map(item => ({
+    id: item.id,
+    name: item.name || '',
+    image: isSafeImageUrl(item.image) ? item.image : '',
+    env: item.env || '',
+    desc: item.desc || '',
+    order: item.order ?? 999,
+    hidden: Boolean(item.hidden),
+    hot: Boolean(item.hot),
+    gallery: Array.isArray(item.gallery) ? item.gallery.filter(isSafeImageUrl).slice(0, 12) : []
+  }));
+}
+
+function safeSetCache(key, value) {
+  const payload = key === CACHE_KEYS.FISH ? toLightweightFishCache(value) : value;
+  try {
+    localStorage.setItem(key, JSON.stringify(payload));
+    quotaWarnedKeys.delete(key);
+  } catch (err) {
+    try {
+      localStorage.removeItem(CACHE_KEYS.LOGS);
+      localStorage.removeItem(CACHE_KEYS.REVIEWS);
+      localStorage.setItem(key, JSON.stringify(payload));
+      quotaWarnedKeys.delete(key);
+    } catch (retryErr) {
+      if (!quotaWarnedKeys.has(key)) {
+        quotaWarnedKeys.add(key);
+        console.warn(`Bỏ qua cache localStorage (${key}) do đầy bộ nhớ:`, retryErr);
+      }
+    }
+  }
+}
+
+function toLightweightLogCache(list) {
+  return (Array.isArray(list) ? list : []).slice(0, 30).map(item => ({
+    id: item.id,
+    userName: item.userName || 'Không rõ',
+    userEmail: item.userEmail || '',
+    action: item.action || '',
+    detail: item.detail || '',
+    fishId: item.fishId || '',
+    fishName: item.fishName || '',
+    env: item.env || '',
+    hot: Boolean(item.hot),
+    hidden: Boolean(item.hidden),
+    changes: item.changes || item.detail || '',
+    timestamp: item.timestamp || '',
+    time: item.time || ''
+  }));
 }
 
 function isAdminEmail(email) {
@@ -129,11 +225,15 @@ async function saveFishList(list) {
   safeList.forEach((item, index) => {
     if (!item || !item.id) return;
     mapObj[item.id] = {
-      ...item,
+      id: String(item.id),
+      name: String(item.name || ''),
+      image: isSafeImageUrl(item.image) ? String(item.image).trim() : '',
+      env: String(item.env || ''),
+      desc: String(item.desc || ''),
       order: index,
       hidden: Boolean(item.hidden),
       hot: Boolean(item.hot),
-      gallery: Array.isArray(item.gallery) ? item.gallery.filter(Boolean) : []
+      gallery: Array.isArray(item.gallery) ? item.gallery.filter(isSafeImageUrl).map(u => u.trim()) : []
     };
   });
 
@@ -158,12 +258,13 @@ function subscribeFishList(onChange) {
       .filter(Boolean)
       .map(item => ({
         ...item,
+        image: isSafeImageUrl(item.image) ? item.image.trim() : '',
         hidden: Boolean(item.hidden),
-        gallery: Array.isArray(item.gallery) ? item.gallery : []
+        hot: Boolean(item.hot),
+        gallery: Array.isArray(item.gallery) ? item.gallery.filter(isSafeImageUrl).map(u => u.trim()) : []
       }))
       .sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
 
-    // Đã sửa: lưu đúng vào CACHE_KEYS.FISH (trước đó ghi nhầm sang CACHE_KEYS.LOGS)
     safeSetCache(CACHE_KEYS.FISH, list);
     onChange(list);
   });
@@ -204,7 +305,7 @@ function subscribeEnvironments(onChange) {
   });
 }
 
-// --- Lịch sử chỉnh sửa (kèm snapshot ảnh & chi tiết) ---
+// --- Lịch sử chỉnh sửa (chỉ lưu URL ảnh hợp lệ, bỏ base64) ---
 function getLogs() {
   try {
     return JSON.parse(localStorage.getItem(CACHE_KEYS.LOGS) || '[]');
@@ -229,14 +330,16 @@ async function addLog(action, detail, meta = {}) {
     hot: Boolean(meta.hot),
     hidden: Boolean(meta.hidden),
     desc: meta.desc || '',
-    mainImage: meta.mainImage || '',
-    galleryImages: Array.isArray(meta.galleryImages) ? meta.galleryImages : [],
+    mainImage: isSafeImageUrl(meta.mainImage) ? meta.mainImage.trim() : '',
+    galleryImages: Array.isArray(meta.galleryImages)
+      ? meta.galleryImages.filter(isSafeImageUrl).map(u => u.trim()).slice(0, 10)
+      : [],
     changes: meta.changes || detail,
     timestamp: now.toISOString(),
     time: now.toLocaleTimeString('vi-VN', { hour12: false }) + ' - ' + now.toLocaleDateString('vi-VN')
   };
-  const next = [entry, ...getLogs()].slice(0, 200);
-  safeSetCache(CACHE_KEYS.LOGS, next);
+  const next = [entry, ...getLogs()].slice(0, 30);
+  safeSetCache(CACHE_KEYS.LOGS, toLightweightLogCache(next));
   if (fbDb) {
     try {
       await fbDb.ref(`logs/${logId}`).set(entry);
@@ -247,12 +350,11 @@ async function addLog(action, detail, meta = {}) {
   return entry;
 }
 
-// Xóa 1 lịch sử — KHÔNG ghi thêm bất kỳ log xóa nào
 async function deleteLogEntry(logId) {
   const user = getCurrentUser();
   if (!user || user.role !== 'admin') throw new Error('Chỉ Admin mới có quyền xóa lịch sử.');
   const next = getLogs().filter(item => String(item.id) !== String(logId));
-  safeSetCache(CACHE_KEYS.LOGS, next);
+  safeSetCache(CACHE_KEYS.LOGS, toLightweightLogCache(next));
   if (fbDb) {
     try {
       await fbDb.ref(`logs/${logId}`).remove();
@@ -264,12 +366,12 @@ async function deleteLogEntry(logId) {
 
 function subscribeLogs(onChange) {
   if (!fbDb) return onChange(getLogs());
-  fbDb.ref('logs').limitToLast(200).on('value', snap => {
+  fbDb.ref('logs').limitToLast(30).on('value', snap => {
     const val = snap.val() || {};
     const list = Object.entries(val)
       .map(([key, item]) => ({ ...(item || {}), id: key }))
       .sort((a, b) => String(b.timestamp || b.id || '').localeCompare(String(a.timestamp || a.id || '')));
-    safeSetCache(CACHE_KEYS.LOGS, list);
+    safeSetCache(CACHE_KEYS.LOGS, toLightweightLogCache(list));
     onChange(list);
   });
 }
@@ -329,7 +431,7 @@ function subscribeStaffNotes(onChange) {
   });
 }
 
-// --- Đánh giá (chuẩn hóa 1 nhánh reviews/{fishId}) ---
+// --- Đánh giá ---
 function getReviewsCache() {
   try {
     return JSON.parse(localStorage.getItem(CACHE_KEYS.REVIEWS) || '{}');
@@ -365,7 +467,7 @@ async function deleteReviewFirebase(fishId, reviewId) {
   await addLog('Xóa đánh giá', `Xóa đánh giá (${reviewId}) tại "${fishId}"`, { fishId });
 }
 
-// ===== QUẢN LÝ SỬA / XÓA MÔI TRƯỜNG NUÔI & ĐỔI MẬT KHẨU KHÁCH HÀNG =====
+// --- Quản lý sửa/xóa môi trường & đổi mật khẩu ---
 async function updateEnvironmentOption(oldEnvName, newEnvName) {
   const oldClean = String(oldEnvName || '').trim();
   const newClean = String(newEnvName || '').trim();
@@ -382,7 +484,6 @@ async function updateEnvironmentOption(oldEnvName, newEnvName) {
     }
   }
 
-  // Đồng bộ tên môi trường mới cho các loài cá đang dùng môi trường cũ
   const fishList = getFishList();
   let changed = false;
   const nextFish = fishList.map(f => {
