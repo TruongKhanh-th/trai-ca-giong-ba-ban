@@ -47,9 +47,12 @@
       <p class="scroll-hint">⬇ Chỉ chuột vào khung trên và lăn để xem thêm • Bấm vào hình hoặc tên cá để xem chi tiết</p>
     </section>
 
-    <section class="contact">
+    <section class="contact" style="text-align:center;">
       <h2>Liên hệ</h2>
-      <p>📞 0832553785 (Tuấn) - 0913834953 (Hợp)</p>
+      <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:12px 0;">
+        <a href="tel:0832553785" class="btn contact">📞 Gọi điện (0832553785)</a>
+        <a href="https://zalo.me/0832553785" target="_blank" rel="noopener noreferrer" class="btn-zalo">💬 Liên hệ Zalo</a>
+      </div>
       <p>📍 Địa chỉ: QL91C, Hà Bao 2, Xã Vĩnh Hậu, An Giang</p>
     </section>
   </main>
@@ -58,10 +61,8 @@
     <p>© 2026 Trại Cá Giống Ba Bàn</p>
   </footer>
 
-  <!-- Nút quay lại đầu trang (mờ mặc định, sáng khi di chuột vào) -->
   <button type="button" id="scrollTopBtn" title="Lên đầu trang" onclick="window.scrollTo({ top: 0, behavior: 'auto' })">↑</button>
 
-  <!-- Modal Đăng nhập / Đăng ký / Quên mật khẩu -->
   <div class="modal-overlay" id="authModal">
     <div class="modal-box">
       <div class="modal-tabs">
@@ -99,9 +100,16 @@
     const envFilter = document.getElementById('envFilter');
     let latestFishList = getFishList();
     let homeCategory = 'hot';
-
     const HOME_PAGE_SIZE = 24;
     let homeVisibleLimit = HOME_PAGE_SIZE;
+
+    function roleLabel(u) {
+      if (!u) return '';
+      if (u.role === 'admin') return 'Admin';
+      if (u.role === 'staff_1') return 'Nhân viên cấp 1';
+      if (u.role === 'staff_2') return 'Nhân viên cấp 2';
+      return 'Khách hàng';
+    }
 
     function setHomeCategory(cat) {
       homeCategory = cat;
@@ -129,9 +137,9 @@
       const user = getCurrentUser();
       if (user) {
         bar.innerHTML = `
-          <span>Xin chào, <strong>${escapeHtml(user.name)}</strong> (${user.role === 'admin' ? 'Admin' : 'Khách hàng'})</span>
+          <span>Xin chào, <strong>${escapeHtml(user.name)}</strong> (${roleLabel(user)})</span>
           <a href="ho_so.html">👤 Thông tin tài khoản</a>
-          ${user.role === 'admin' ? '<a href="admin.html" class="admin-link">⚙ Trang quản trị</a>' : ''}
+          ${hasAdminPortalAccess(user) ? '<a href="admin.html" class="admin-link">⚙ Trang quản trị</a>' : ''}
           <button type="button" onclick="logout()">Đăng xuất</button>
         `;
       } else {
@@ -152,12 +160,8 @@
       const matched = (sourceList || []).filter(fish => {
         if (fish.hidden) return false;
         if (selectedEnv && fish.env !== selectedEnv) return false;
-
-        if (isSearching) {
-          return removeVietnameseTones(fish.name).includes(keyword);
-        }
-        if (homeCategory === 'hot') return Boolean(fish.hot);
-        return !fish.hot;
+        if (isSearching) return removeVietnameseTones(fish.name).includes(keyword);
+        return homeCategory === 'hot' ? Boolean(fish.hot) : !fish.hot;
       });
 
       const visibleList = matched.slice(0, homeVisibleLimit);
@@ -187,28 +191,14 @@
       } else {
         loadMoreWrap.style.display = 'none';
       }
-
       document.getElementById('noResult').style.display = matched.length === 0 ? 'block' : 'none';
     }
 
-    searchInput.addEventListener('input', e => {
-      homeVisibleLimit = HOME_PAGE_SIZE;
-      renderFish(e.target.value, latestFishList);
-    });
-    envFilter.addEventListener('change', () => {
-      homeVisibleLimit = HOME_PAGE_SIZE;
-      renderFish(searchInput.value, latestFishList);
-    });
+    searchInput.addEventListener('input', e => { homeVisibleLimit = HOME_PAGE_SIZE; renderFish(e.target.value, latestFishList); });
+    envFilter.addEventListener('change', () => { homeVisibleLimit = HOME_PAGE_SIZE; renderFish(searchInput.value, latestFishList); });
 
-    function openAuthModal(tab) {
-      document.getElementById('authModal').style.display = 'flex';
-      switchAuthTab(tab);
-    }
-
-    function closeAuthModal() {
-      document.getElementById('authModal').style.display = 'none';
-    }
-
+    function openAuthModal(tab) { document.getElementById('authModal').style.display = 'flex'; switchAuthTab(tab); }
+    function closeAuthModal() { document.getElementById('authModal').style.display = 'none'; }
     function switchAuthTab(tab) {
       const msg = document.getElementById('authMsg');
       msg.textContent = '';
@@ -222,15 +212,11 @@
     async function handleHomeForgotPassword() {
       const email = document.getElementById('loginEmail').value.trim().toLowerCase();
       const msgEl = document.getElementById('authMsg');
-      if (!email) {
-        msgEl.style.color = '#e63946';
-        msgEl.textContent = 'Vui lòng nhập Email đã đăng ký vào ô Email trước.';
-        return;
-      }
+      if (!email) { msgEl.style.color = '#e63946'; msgEl.textContent = 'Vui lòng nhập Email đã đăng ký trước.'; return; }
       try {
         await fbAuth.sendPasswordResetEmail(email);
         msgEl.style.color = '#2a9d8f';
-        msgEl.textContent = 'Đã gửi link đặt lại mật khẩu. Vui lòng kiểm tra hộp thư (cả Spam).';
+        msgEl.textContent = 'Đã gửi link đặt lại mật khẩu. Kiểm tra cả Spam.';
       } catch (err) {
         msgEl.style.color = '#e63946';
         msgEl.textContent = 'Không gửi được email: ' + err.message;
@@ -244,10 +230,10 @@
       const msgEl = document.getElementById('authMsg');
       try {
         const cred = await fbAuth.signInWithEmailAndPassword(email, pass);
-        setSessionCache(normalizeUser(cred.user));
+        await refreshUserAccess(cred.user);
         closeAuthModal();
         renderAuthBar();
-      } catch (err) {
+      } catch {
         msgEl.style.color = '#e63946';
         msgEl.textContent = 'Sai email hoặc mật khẩu!';
       }
@@ -262,26 +248,25 @@
       try {
         const cred = await fbAuth.createUserWithEmailAndPassword(email, password);
         await cred.user.updateProfile({ displayName: name });
-        setSessionCache(normalizeUser({ ...cred.user, displayName: name }));
+        await refreshUserAccess({ ...cred.user, displayName: name });
         closeAuthModal();
         renderAuthBar();
       } catch (err) {
         msgEl.style.color = '#e63946';
-        msgEl.textContent = err.code === 'auth/email-already-in-use'
-          ? 'Email này đã được đăng ký!'
-          : 'Không thể tạo tài khoản: ' + err.message;
+        msgEl.textContent = err.code === 'auth/email-already-in-use' ? 'Email này đã được đăng ký!' : 'Không thể tạo tài khoản: ' + err.message;
       }
     });
 
     if (fbAuth) {
-      fbAuth.onAuthStateChanged(user => {
-        setSessionCache(normalizeUser(user));
+      fbAuth.onAuthStateChanged(async fbUser => {
+        await refreshUserAccess(fbUser);
         renderAuthBar();
       });
     } else {
       renderAuthBar();
     }
 
+    subscribeStaffAccounts(() => renderAuthBar());
     populateEnvFilter(getEnvironmentsList());
     renderFish('', latestFishList);
     subscribeEnvironments(populateEnvFilter);

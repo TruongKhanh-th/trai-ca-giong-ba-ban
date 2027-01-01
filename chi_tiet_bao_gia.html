@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chi tiết trả kết quả báo giá - Trại Cá Giống Ba Bàn</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-page="auth">
+  <header class="top-bar">
+    <div class="top-bar-inner">
+      <a href="ho_so.html">⬅ Quay lại thông tin tài khoản</a>
+      <strong>Trại Cá Giống Ba Bàn</strong>
+    </div>
+  </header>
+
+  <main class="auth-wrap">
+    <div class="auth-card" style="max-width:680px;">
+      <h1>📄 Chi tiết trả kết quả báo giá</h1>
+      <p class="sub">Thông tin báo giá cá giống, ngày giao và liên hệ hỗ trợ</p>
+      <div id="quoteDetailContent">Đang tải chi tiết báo giá...</div>
+    </div>
+  </main>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="data.js"></script>
+  <script>
+    const quoteId = new URLSearchParams(window.location.search).get('id') || '';
+
+    function formatDateTime(iso) {
+      if (!iso) return 'Đang cập nhật';
+      const d = new Date(iso);
+      return Number.isNaN(d.getTime()) ? String(iso) : d.toLocaleString('vi-VN');
+    }
+
+    function renderQuoteDetail(q, currentUser) {
+      const box = document.getElementById('quoteDetailContent');
+      if (!q) {
+        box.innerHTML = '<p style="text-align:center;color:#e63946;">Không tìm thấy thông báo báo giá này.</p>';
+        return;
+      }
+      if (currentUser && q.customerUid && q.customerUid !== currentUser.uid && !hasAdminPortalAccess(currentUser)) {
+        box.innerHTML = '<p style="text-align:center;color:#e63946;">⛔ Bạn không có quyền xem báo giá này.</p>';
+        return;
+      }
+
+      const phone = (q.contactPhone || '0832553785').replace(/\D/g, '') || '0832553785';
+      const zaloMsg = encodeURIComponent(`Xin chào Trại Cá Giống Ba Bàn, tôi muốn trao đổi thêm về báo giá ${q.fishName} (Giá: ${q.priceText || 'đang cập nhật'}).`);
+      const imgHtml = isSafeImageUrl(q.fishImage)
+        ? `<img src="${escapeHtml(q.fishImage)}" alt="${escapeHtml(q.fishName)}" style="width:100%;max-height:280px;object-fit:cover;border-radius:10px;border:1px solid #cbd5e1;margin-bottom:14px;">`
+        : '';
+
+      box.innerHTML = `
+        ${imgHtml}
+        <div style="background:#f8fdff;border:1px solid #caf0f8;border-radius:10px;padding:16px;font-size:15px;">
+          <p><strong>🐟 Tên loại cá:</strong> ${escapeHtml(q.fishName || 'Đang cập nhật')}</p>
+          <p><strong>🌍 Môi trường nuôi:</strong> ${escapeHtml(q.fishEnv || 'Ao hồ, bè cá')}</p>
+          <p><strong>📌 Trạng thái:</strong> ${q.status === 'answered' ? '✅ Đã có kết quả báo giá' : '⏳ Đang chờ nhân viên báo giá'}</p>
+          <p><strong>💰 Giá cá:</strong> <span style="color:#023e8a;font-weight:bold;">${escapeHtml(q.priceText || 'Đang cập nhật')}</span></p>
+          <p><strong>🚚 Ngày giao / Thời gian có thể nhận:</strong> ${escapeHtml(q.availableTime || 'Đang cập nhật')}</p>
+          <p><strong>👤 Người phản hồi:</strong> ${escapeHtml(q.responderName || 'Trại Cá Giống Ba Bàn')}</p>
+          <p><strong>🕒 Ngày gửi yêu cầu:</strong> ${escapeHtml(formatDateTime(q.createdAt))}</p>
+          <p><strong>🕒 Cập nhật kết quả:</strong> ${escapeHtml(formatDateTime(q.updatedAt))}</p>
+          <p><strong>📞 Thông tin liên hệ:</strong> ${escapeHtml(q.contactNote || '0832553785 (Tuấn) - 0913834953 (Hợp)')}</p>
+        </div>
+
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;">
+          <a href="tel:${phone}" class="btn contact">📞 Gọi điện ngay</a>
+          <a href="https://zalo.me/${phone}?text=${zaloMsg}" target="_blank" rel="noopener noreferrer" class="btn-zalo">💬 Chat Zalo</a>
+          <a href="ho_so.html" class="btn" style="background:#e2e8f0;color:#0f172a;">Về trang tài khoản</a>
+        </div>
+      `;
+    }
+
+    fbAuth.onAuthStateChanged(async fbUser => {
+      if (!fbUser) {
+        document.getElementById('quoteDetailContent').innerHTML =
+          'Vui lòng <a href="dang_ky.html?returnUrl=' + encodeURIComponent(window.location.pathname + window.location.search) + '">đăng nhập</a> để xem chi tiết báo giá.';
+        return;
+      }
+      const user = await refreshUserAccess(fbUser);
+      if (!fbDb || !quoteId) return renderQuoteDetail(null, user);
+
+      const snap = await fbDb.ref(`quote_requests/${quoteId}`).once('value');
+      const data = snap.val();
+      if (data && data.customerUid === user.uid && !data.readByCustomer) {
+        await markQuoteReadByCustomer(quoteId);
+        data.readByCustomer = true;
+      }
+      renderQuoteDetail(data ? { id: quoteId, ...data } : null, user);
+    });
+  </script>
+</body>
+</html>

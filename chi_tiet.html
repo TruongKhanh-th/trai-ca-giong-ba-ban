@@ -16,13 +16,11 @@
   </header>
 
   <main class="container">
-    <!-- Tách riêng 2 phần: Ảnh cá chính bên trái + Khung cuộn nhiều ảnh phụ bên phải -->
     <section class="card" id="fishMediaSection">
       <div class="media-split">
         <div class="main-photo-panel">
           <div class="main-photo-box" onclick="openLightboxMain()" title="Bấm để phóng to ảnh chính">
-            <img id="mainFishPhoto" src="" alt="Ảnh cá chính"
-                 onerror="this.src='https://via.placeholder.com/480x270?text=Chua+co+anh'">
+            <img id="mainFishPhoto" src="" alt="Ảnh cá chính" onerror="this.src='https://via.placeholder.com/480x270?text=Chua+co+anh'">
             <span class="zoom-badge">🔍 Phóng to</span>
           </div>
           <div class="main-photo-caption" id="mainPhotoCaption">Ảnh đại diện chính</div>
@@ -38,10 +36,8 @@
       </div>
     </section>
 
-    <!-- Thông tin cá nằm ở phía dưới -->
     <section class="card product-info" id="fishDetail"></section>
 
-    <!-- Khu vực đánh giá -->
     <section class="card">
       <div class="review-header">
         <h2>Đánh giá sản phẩm</h2>
@@ -55,7 +51,6 @@
     </section>
   </main>
 
-  <!-- Lightbox phóng to + dải ảnh nhỏ chuyển qua lại -->
   <div class="lightbox" id="lightbox" onclick="if (event.target === this) closeLightbox()">
     <div class="lightbox-top">
       <span id="lightboxCounter">1 / 1</span>
@@ -90,104 +85,46 @@
       if (!item) return [];
       const candidates = [
         ...(Array.isArray(item.gallery) ? item.gallery : []),
-        `images/${item.id}-1.jpg`,
-        `images/${item.id}-2.jpg`,
-        `images/${item.id}-3.jpg`,
-        `images/${item.id}-4.jpg`,
-        `images/${item.id}-5.jpg`,
-        `images/${item.id}-6.jpg`,
-        `images/${item.id}-7.jpg`,
-        `images/${item.id}-8.jpg`,
-        `images/${item.id}-9.jpg`
+        `images/${item.id}-1.jpg`, `images/${item.id}-2.jpg`, `images/${item.id}-3.jpg`,
+        `images/${item.id}-4.jpg`, `images/${item.id}-5.jpg`, `images/${item.id}-6.jpg`,
+        `images/${item.id}-7.jpg`, `images/${item.id}-8.jpg`, `images/${item.id}-9.jpg`
       ].filter(isSafeImageUrl);
-
       return [...new Set(candidates)].filter(src => src !== mainSrc);
     }
 
     function renderMedia() {
       const mediaSection = document.getElementById('fishMediaSection');
-      if (!fish) {
-        mediaSection.style.display = 'none';
-        return;
-      }
+      if (!fish) { mediaSection.style.display = 'none'; return; }
       mediaSection.style.display = '';
-
       mainPhotoUrl = fish.image || 'https://via.placeholder.com/480x270?text=Chua+co+anh';
       subPhotos = buildSubPhotoList(fish, mainPhotoUrl);
-
       const mainImg = document.getElementById('mainFishPhoto');
       mainImg.src = mainPhotoUrl;
       mainImg.alt = `Ảnh chính ${fish.name}`;
       document.getElementById('mainPhotoCaption').textContent = `Ảnh chính: ${fish.name}`;
 
       const sideEl = document.getElementById('sideGallery');
-      if (!subPhotos.length) {
-        sideEl.innerHTML = '<div style="font-size:13px;color:#64748b;padding:8px;">Chưa có ảnh minh họa bổ sung cho loài cá này.</div>';
-      } else {
-        sideEl.innerHTML = subPhotos.map((src, i) => `
-          <img class="side-thumb"
-               src="${escapeHtml(src)}"
-               alt="Ảnh minh họa ${escapeHtml(fish.name)} ${i + 1}"
-               loading="lazy"
-               decoding="async"
-               onclick="openLightboxFromSub(${i})"
-               onerror="this.remove()">
-        `).join('');
-      }
+      sideEl.innerHTML = !subPhotos.length
+        ? '<div style="font-size:13px;color:#64748b;padding:8px;">Chưa có ảnh minh họa bổ sung cho loài cá này.</div>'
+        : subPhotos.map((src, i) => `
+            <img class="side-thumb" src="${escapeHtml(src)}" alt="Ảnh minh họa ${escapeHtml(fish.name)} ${i + 1}"
+                 loading="lazy" decoding="async" onclick="openLightboxFromSub(${i})" onerror="this.remove()">
+          `).join('');
     }
 
-    function getActiveSubSources() {
-      return [...document.querySelectorAll('#sideGallery .side-thumb')].map(img => img.src);
-    }
-
-    function openLightboxMain() {
-      const subs = getActiveSubSources();
-      allLightboxPhotos = [mainPhotoUrl, ...subs].filter(Boolean);
-      currentLightboxIndex = 0;
-      document.getElementById('lightbox').classList.add('open');
-      syncLightbox();
-    }
-
-    function openLightboxFromSub(subIndex) {
-      const subs = getActiveSubSources();
-      allLightboxPhotos = [mainPhotoUrl, ...subs].filter(Boolean);
-      currentLightboxIndex = Math.min(subIndex + 1, allLightboxPhotos.length - 1);
-      document.getElementById('lightbox').classList.add('open');
-      syncLightbox();
-    }
-
-    function openLightboxAt(index) {
-      if (!allLightboxPhotos.length) return;
-      currentLightboxIndex = ((index % allLightboxPhotos.length) + allLightboxPhotos.length) % allLightboxPhotos.length;
-      syncLightbox();
-    }
-
-    function closeLightbox() {
-      document.getElementById('lightbox').classList.remove('open');
-    }
-
-    function stepLightbox(delta) {
-      if (!allLightboxPhotos.length) return;
-      currentLightboxIndex = (currentLightboxIndex + delta + allLightboxPhotos.length) % allLightboxPhotos.length;
-      syncLightbox();
-    }
-
+    function getActiveSubSources() { return [...document.querySelectorAll('#sideGallery .side-thumb')].map(img => img.src); }
+    function openLightboxMain() { allLightboxPhotos = [mainPhotoUrl, ...getActiveSubSources()].filter(Boolean); currentLightboxIndex = 0; document.getElementById('lightbox').classList.add('open'); syncLightbox(); }
+    function openLightboxFromSub(idx) { allLightboxPhotos = [mainPhotoUrl, ...getActiveSubSources()].filter(Boolean); currentLightboxIndex = Math.min(idx + 1, allLightboxPhotos.length - 1); document.getElementById('lightbox').classList.add('open'); syncLightbox(); }
+    function openLightboxAt(idx) { if (!allLightboxPhotos.length) return; currentLightboxIndex = ((idx % allLightboxPhotos.length) + allLightboxPhotos.length) % allLightboxPhotos.length; syncLightbox(); }
+    function closeLightbox() { document.getElementById('lightbox').classList.remove('open'); }
+    function stepLightbox(delta) { if (!allLightboxPhotos.length) return; currentLightboxIndex = (currentLightboxIndex + delta + allLightboxPhotos.length) % allLightboxPhotos.length; syncLightbox(); }
     function syncLightbox() {
       document.getElementById('lightboxImg').src = allLightboxPhotos[currentLightboxIndex];
       document.getElementById('lightboxCounter').textContent = `${currentLightboxIndex + 1} / ${allLightboxPhotos.length}`;
-
       const thumbsEl = document.getElementById('lightboxThumbs');
-      thumbsEl.innerHTML = allLightboxPhotos.map((src, i) => `
-        <img src="${escapeHtml(src)}"
-             alt="Ảnh nhỏ ${i + 1}"
-             class="${i === currentLightboxIndex ? 'active' : ''}"
-             onclick="openLightboxAt(${i})">
-      `).join('');
-
-      const activeThumb = thumbsEl.children[currentLightboxIndex];
-      if (activeThumb) {
-        activeThumb.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-      }
+      thumbsEl.innerHTML = allLightboxPhotos.map((src, i) => `<img src="${escapeHtml(src)}" alt="Ảnh nhỏ ${i + 1}" class="${i === currentLightboxIndex ? 'active' : ''}" onclick="openLightboxAt(${i})">`).join('');
+      const active = thumbsEl.children[currentLightboxIndex];
+      if (active) active.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
     }
 
     document.addEventListener('keydown', e => {
@@ -197,37 +134,21 @@
       if (e.key === 'ArrowRight') stepLightbox(1);
     });
 
-    function buildFishQuoteText(item) {
-      const name = item?.name || 'Cá giống';
-      const env = item?.env || 'Đang cập nhật';
-      const status = item?.hidden ? 'Tạm hết hàng' : (item?.hot ? 'Bán chạy' : 'Đang có sẵn');
-      return [
-        '🐟 Trại Cá Giống Ba Bàn — Yêu cầu báo giá',
-        `• Loài cá: ${name}`,
-        `• Môi trường: ${env}`,
-        `• Trạng thái: ${status}`,
-        '• Liên hệ: 0832553785 (Tuấn) - 0913834953 (Hợp)',
-        `• Link chi tiết: ${window.location.href}`
-      ].join('\n');
-    }
-
-    async function copyFishQuote() {
+    async function requestFishQuote() {
       const statusEl = document.getElementById('quoteCopyStatus');
-      const text = buildFishQuoteText(fish || {});
+      const current = getCurrentUser() || user;
+      if (!current || !current.uid) {
+        alert('Vui lòng đăng nhập để nhận báo giá.');
+        const returnUrl = encodeURIComponent(window.location.pathname + window.location.search);
+        window.location.href = `dang_ky.html?returnUrl=${returnUrl}`;
+        return;
+      }
+      if (!fish) return;
       try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          await navigator.clipboard.writeText(text);
-        } else {
-          const ta = document.createElement('textarea');
-          ta.value = text;
-          document.body.appendChild(ta);
-          ta.select();
-          document.execCommand('copy');
-          ta.remove();
-        }
-        if (statusEl) statusEl.textContent = 'Đã sao chép báo giá!';
+        await createQuoteRequest(fish);
+        if (statusEl) statusEl.textContent = 'Đã gửi yêu cầu báo giá! Vui lòng xem phản hồi tại Thông tin tài khoản.';
       } catch (err) {
-        if (statusEl) statusEl.textContent = 'Không tự sao chép được, hãy copy thủ công.';
+        if (statusEl) statusEl.textContent = 'Không thể gửi yêu cầu: ' + err.message;
       }
     }
 
@@ -257,8 +178,8 @@
             <a id="zaloOrderBtn" class="btn-zalo" href="https://zalo.me/${ZALO_PHONE}?text=${zaloMsg}" target="_blank" rel="noopener noreferrer">
               💬 Chat Zalo báo giá
             </a>
-            <button type="button" class="btn-copy-quote" id="copyQuoteBtn" onclick="copyFishQuote()">
-              📋 Sao chép báo giá nhanh
+            <button type="button" class="btn-copy-quote" id="copyQuoteBtn" onclick="requestFishQuote()">
+              📩 Nhận báo giá
             </button>
             <span class="quote-toast" id="quoteCopyStatus"></span>
           </div>
@@ -270,81 +191,48 @@
       const formArea = document.getElementById('reviewFormArea');
       if (!user) {
         const returnUrl = encodeURIComponent(window.location.pathname + window.location.search);
-        formArea.innerHTML = `
-          <div class="login-notice">
-            Vui lòng
-            <a href="dang_ky.html?returnUrl=${returnUrl}"><strong>tạo tài khoản hoặc đăng nhập</strong></a>
-            để gửi đánh giá.
-          </div>
-        `;
+        formArea.innerHTML = `<div class="login-notice">Vui lòng <a href="dang_ky.html?returnUrl=${returnUrl}"><strong>tạo tài khoản hoặc đăng nhập</strong></a> để gửi đánh giá.</div>`;
         return;
       }
-
       formArea.innerHTML = `
         <p style="margin-bottom:10px;">Đánh giá với tư cách: <strong>${escapeHtml(user.name)}</strong></p>
         <div class="range-group">
           <label for="ratingRange">Chọn điểm (1–10):</label>
-          <input type="range" id="ratingRange" min="1" max="10" value="8" step="1"
-                 oninput="document.getElementById('ratingValue').textContent = this.value;">
+          <input type="range" id="ratingRange" min="1" max="10" value="8" step="1" oninput="document.getElementById('ratingValue').textContent = this.value;">
           <span id="ratingValue">8</span>
         </div>
         <textarea id="reviewContent" placeholder="Viết đánh giá của bạn về chất lượng cá giống..."></textarea>
         <button type="button" id="submitReview">Gửi đánh giá</button>
       `;
-
       document.getElementById('submitReview').addEventListener('click', async () => {
         const content = document.getElementById('reviewContent').value.trim();
         const score = Number(document.getElementById('ratingRange').value);
         if (!content) return alert('Vui lòng nhập nội dung đánh giá!');
-
         const now = new Date();
-        try {
-          await addReviewFirebase(fishId, {
-            userName: user.name,
-            userEmail: user.email,
-            score,
-            rating: score,
-            content,
-            timestamp: now.toISOString(),
-            time: now.toLocaleTimeString('vi-VN', { hour12: false }) + ' - ' + now.toLocaleDateString('vi-VN')
-          });
-          document.getElementById('reviewContent').value = '';
-        } catch (err) {
-          alert('Không thể gửi đánh giá: ' + err.message);
-        }
+        await addReviewFirebase(fishId, {
+          userName: user.name, userEmail: user.email, score, rating: score, content,
+          timestamp: now.toISOString(),
+          time: now.toLocaleTimeString('vi-VN', { hour12: false }) + ' - ' + now.toLocaleDateString('vi-VN')
+        });
+        document.getElementById('reviewContent').value = '';
       });
     }
 
     async function handleDeleteReview(reviewId) {
-      if (!user || user.role !== 'admin') {
-        alert('Chỉ Admin mới có quyền xóa đánh giá.');
-        return;
-      }
-      if (!confirm('Bạn có chắc muốn xóa đánh giá này? Hành động sẽ được ghi vào lịch sử.')) return;
-      try {
-        await deleteReviewFirebase(fishId, reviewId);
-      } catch (err) {
-        alert('Không thể xóa đánh giá: ' + err.message);
-      }
+      if (!user || user.role !== 'admin') return alert('Chỉ Admin mới có quyền xóa đánh giá.');
+      if (!confirm('Bạn có chắc muốn xóa đánh giá này?')) return;
+      await deleteReviewFirebase(fishId, reviewId);
     }
 
     function renderReviews(list = latestReviews) {
       latestReviews = Array.isArray(list) ? list : [];
       const total = latestReviews.length;
-      const avg = total
-        ? (latestReviews.reduce((s, r) => s + Number(r.score ?? r.rating ?? 0), 0) / total).toFixed(1)
-        : '0';
-
+      const avg = total ? (latestReviews.reduce((s, r) => s + Number(r.score ?? r.rating ?? 0), 0) / total).toFixed(1) : '0';
       document.getElementById('totalReviews').textContent = total;
       document.getElementById('avgRating').textContent = avg;
-
       const isAdmin = Boolean(user && user.role === 'admin');
       const listEl = document.getElementById('reviewList');
-      if (!total) {
-        listEl.innerHTML = '<p style="margin-top:12px;color:#64748b;">Chưa có đánh giá nào.</p>';
-        return;
-      }
-
+      if (!total) { listEl.innerHTML = '<p style="margin-top:12px;color:#64748b;">Chưa có đánh giá nào.</p>'; return; }
       listEl.innerHTML = latestReviews.map(r => `
         <div class="review-item">
           <div class="review-top">
@@ -359,25 +247,15 @@
     renderMedia();
     renderFishDetail();
     renderReviewForm();
-
     if (fbAuth) {
-      fbAuth.onAuthStateChanged(fbUser => {
-        user = normalizeUser(fbUser);
-        setSessionCache(user);
+      fbAuth.onAuthStateChanged(async fbUser => {
+        user = await refreshUserAccess(fbUser);
         renderReviewForm();
         renderReviews(latestReviews);
       });
     }
-
-    subscribeFishList(list => {
-      fish = list.find(f => f.id === fishId) || null;
-      renderMedia();
-      renderFishDetail();
-    });
-
-    if (fishId) {
-      subscribeReviews(fishId, renderReviews);
-    }
+    subscribeFishList(list => { fish = list.find(f => f.id === fishId) || null; renderMedia(); renderFishDetail(); });
+    if (fishId) subscribeReviews(fishId, renderReviews);
   </script>
   <button type="button" id="scrollTopBtn" title="Lên đầu trang" onclick="window.scrollTo({ top: 0, behavior: 'auto' })">↑</button>
 </body>

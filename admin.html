@@ -9,7 +9,7 @@
 <body data-page="admin">
 
   <header>
-    <h3>⚙ Trang Quản Trị Admin</h3>
+    <h3>⚙ Trang Quản Trị <span id="roleBadge" style="font-size:13px;font-weight:normal;"></span></h3>
     <div style="display:flex;gap:10px;flex-wrap:wrap;">
       <a href="index.html">⬅ Xem trang chủ</a>
       <button type="button" onclick="logout()">Đăng xuất</button>
@@ -21,6 +21,7 @@
       <button type="button" class="filter-tab-btn active" id="navFishBtn" onclick="switchAdminPage('fish')">🐟 Trang 1: Chỉnh sửa cá</button>
       <button type="button" class="filter-tab-btn" id="navStaffBtn" onclick="switchAdminPage('staff')">👥 Trang 2: Nhân viên &amp; Ghi chú</button>
       <button type="button" class="filter-tab-btn" id="navEnvBtn" onclick="switchAdminPage('env')">🌍 Trang 3: Môi trường nuôi</button>
+      <button type="button" class="filter-tab-btn" id="navQuotesBtn" onclick="switchAdminPage('quotes')">📩 Thông báo báo giá (<span id="pendingQuoteCount">0</span>)</button>
       <button type="button" class="filter-tab-btn" id="toggleHistoryBtn" onclick="toggleHistorySection()">🕒 Mở lịch sử chỉnh sửa</button>
     </div>
 
@@ -53,13 +54,13 @@
 
             <div class="upload-box">
               <label for="fishGalleryFiles" style="display:block;font-size:13px;font-weight:bold;color:#023e8a;margin-bottom:6px;">
-                2. Ảnh chi tiết (upload Cloudinary hoặc dán nhiều URL — mỗi link 1 dòng / cách nhau dấu phẩy)
+                2. Ảnh chi tiết (upload Cloudinary hoặc dán nhiều URL)
               </label>
               <input type="file" id="fishGalleryFiles" accept="image/*" multiple>
-              <textarea id="fishGalleryUrls" rows="3" placeholder="Dán nhiều URL ảnh phụ, mỗi link 1 dòng hoặc cách nhau bởi dấu phẩy&#10;https://res.cloudinary.com/.../1.jpg&#10;https://res.cloudinary.com/.../2.jpg" style="margin-top:6px;width:100%;padding:8px;border:1.5px solid #cbd5e1;border-radius:8px;font-family:Arial,sans-serif;"></textarea>
+              <textarea id="fishGalleryUrls" rows="3" placeholder="Dán nhiều URL ảnh phụ..." style="margin-top:6px;width:100%;padding:8px;border:1.5px solid #cbd5e1;border-radius:8px;font-family:Arial,sans-serif;"></textarea>
               <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
-                <button type="button" onclick="appendGalleryUrlsFromInput()" style="font-size:12px;padding:4px 10px;border:none;background:#0077b6;color:#fff;border-radius:6px;cursor:pointer;">+ Thêm URL vào danh sách</button>
-                <button type="button" onclick="clearGalleryImages()" style="font-size:12px;padding:4px 10px;border:none;background:#e2e8f0;border-radius:6px;cursor:pointer;">Xóa hết ảnh phụ đang chọn</button>
+                <button type="button" onclick="appendGalleryUrlsFromInput()" style="font-size:12px;padding:4px 10px;border:none;background:#0077b6;color:#fff;border-radius:6px;cursor:pointer;">+ Thêm URL</button>
+                <button type="button" onclick="clearGalleryImages()" style="font-size:12px;padding:4px 10px;border:none;background:#e2e8f0;border-radius:6px;cursor:pointer;">Xóa hết ảnh phụ</button>
               </div>
               <div id="galleryPreview" class="gallery-preview-grid"></div>
             </div>
@@ -82,16 +83,11 @@
       </section>
 
       <section class="card">
-        <h2>📥 Nhập / cập nhật URL ảnh hàng loạt (CSV hoặc từng dòng)</h2>
-        <p style="font-size:13px;color:#64748b;margin-bottom:8px;">
-          Mỗi dòng: <code>id_hoac_ten_ca, url_anh_chinh, url_phu_1|url_phu_2</code> (hoặc phân tách bằng <code>;</code> / tab).
-          Ví dụ: <code>ca-chep, https://res.cloudinary.com/.../1.jpg, https://res.cloudinary.com/.../2.jpg|https://res.cloudinary.com/.../3.jpg</code>
-        </p>
-        <textarea id="bulkImageInput" rows="4" placeholder="Dán danh sách tại đây..." style="width:100%;padding:10px;border:1.5px solid #cbd5e1;border-radius:8px;font-family:Arial,sans-serif;"></textarea>
+        <h2>📥 Nhập / cập nhật URL ảnh hàng loạt</h2>
+        <textarea id="bulkImageInput" rows="3" placeholder="id_ca, url_chinh, url_phu_1|url_phu_2" style="width:100%;padding:10px;border:1.5px solid #cbd5e1;border-radius:8px;"></textarea>
         <div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
           <label style="display:flex;align-items:center;gap:6px;font-size:13px;">
-            <input type="checkbox" id="bulkAppendGallery" checked style="width:auto;">
-            Gộp ảnh phụ vào gallery hiện có (không ghi đè mất ảnh cũ)
+            <input type="checkbox" id="bulkAppendGallery" checked style="width:auto;"> Gộp ảnh phụ vào gallery hiện có
           </label>
           <button type="button" class="btn btn-primary" onclick="handleBulkImportImages()">Áp dụng hàng loạt</button>
           <span id="bulkImportStatus" style="font-size:13px;color:#023e8a;"></span>
@@ -101,71 +97,100 @@
       <section class="card">
         <h2>📋 Danh sách cá giống</h2>
         <div style="margin-bottom:10px;">
-          <input type="text" id="adminSearchFish" placeholder="🔍 Tìm kiếm tên cá (gom chung tất cả mục bán chạy & không bán chạy)..." style="width:100%;max-width:520px;padding:10px 16px;border:2px solid #0077b6;border-radius:25px;outline:none;">
+          <input type="text" id="adminSearchFish" placeholder="🔍 Tìm kiếm tên cá..." style="width:100%;max-width:520px;padding:10px 16px;border:2px solid #0077b6;border-radius:25px;outline:none;">
         </div>
-
         <div class="filter-tabs" style="justify-content:flex-start;" id="adminCatTabs">
           <button type="button" class="filter-tab-btn active" id="admTabHot" onclick="setAdminCategory('hot')">🔥 Bán chạy</button>
           <button type="button" class="filter-tab-btn" id="admTabNormal" onclick="setAdminCategory('normal')">🐟 Không bán chạy</button>
           <button type="button" class="filter-tab-btn" id="admTabHidden" onclick="setAdminCategory('hidden')">🚫 Cá ẩn / Hết hàng</button>
         </div>
-
         <div class="admin-fish-scroll">
           <table>
-            <thead>
-              <tr>
-                <th>Tên cá</th>
-                <th>Môi trường</th>
-                <th>Trạng thái</th>
-                <th>Thao tác</th>
-              </tr>
-            </thead>
+            <thead><tr><th>Tên cá</th><th>Môi trường</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
             <tbody id="fishTableBody"></tbody>
           </table>
         </div>
       </section>
     </div>
 
-    <!-- TRANG 2: QUẢN LÝ NHÂN VIÊN & GHI CHÚ -->
+    <!-- TRANG 2: NHÂN VIÊN & GHI CHÚ (2 PHẦN + QUẢN LÝ CHỨC VỤ) -->
     <div id="pageStaff" style="display:none;">
+      <!-- Phần 1: Ghi chú công việc (tìm tên từ quản lý nhân viên) -->
       <section class="card">
-        <h2>👥 Quản lý nhân viên &amp; Ghi chú công việc</h2>
+        <h2>📝 Phần 1: Thêm ghi chú công việc (chọn nhân viên có sẵn)</h2>
         <form id="staffForm">
           <input type="hidden" id="staffEditId">
+          <input type="hidden" id="staffEmployeeId">
           <div class="form-grid">
-            <input type="text" id="staffName" placeholder="Tên nhân viên / Tiêu đề ghi chú" required>
-            <input type="text" id="staffRole" placeholder="Chức vụ / Phân loại (vd: Giao hàng, Trực ao)">
-            <input type="text" id="staffPhone" placeholder="Số điện thoại (nếu có)">
+            <input type="text" id="staffSearchPicker" list="staffNameDatalist" placeholder="🔍 Tìm &amp; chọn tên nhân viên..." oninput="onStaffPickerInput(this.value)">
+            <datalist id="staffNameDatalist"></datalist>
+            <input type="text" id="staffName" placeholder="Họ và tên nhân viên" required readonly>
+            <input type="text" id="staffRole" placeholder="Chức vụ" readonly>
+            <input type="text" id="staffPhone" placeholder="Số điện thoại" readonly>
             <textarea id="staffNote" placeholder="Nội dung ghi chú công việc..."></textarea>
           </div>
           <div style="margin-top:12px;display:flex;gap:10px;">
-            <button type="submit" class="btn btn-primary">Lưu thông tin</button>
+            <button type="submit" class="btn btn-primary">Lưu ghi chú</button>
             <button type="button" class="btn" onclick="resetStaffForm()" style="background:#e2e8f0;">Làm mới</button>
           </div>
         </form>
+        <div class="table-wrap" style="margin-top:14px;">
+          <table>
+            <thead><tr><th>Họ tên</th><th>Chức vụ</th><th>SĐT</th><th>Ghi chú</th><th>Cập nhật</th><th>Thao tác</th></tr></thead>
+            <tbody id="staffTableBody"></tbody>
+          </table>
+        </div>
       </section>
 
+      <!-- Phần 2: Quản lý nhân viên & phân quyền (Admin + Cấp 1 + Cấp 2) -->
       <section class="card">
-        <h2>📝 Danh sách nhân viên &amp; ghi chú</h2>
+        <h2>👥 Phần 2: Quản lý nhân viên &amp; phân quyền</h2>
+        <form id="empForm">
+          <input type="hidden" id="empEditId">
+          <div class="form-grid">
+            <input type="text" id="empName" placeholder="Họ và tên nhân viên" required>
+            <select id="empRoleSelect"></select>
+            <input type="text" id="empPhone" placeholder="Số điện thoại">
+            <input type="email" id="empEmail" placeholder="Email đăng nhập tài khoản nhân viên" required>
+            <select id="empLevelSelect">
+              <option value="1">Nhân viên cấp 1 (Sửa cá + Lịch sử + Báo giá)</option>
+              <option value="2">Nhân viên cấp 2 (Chỉ sửa cá + Báo giá)</option>
+            </select>
+            <label style="display:flex;align-items:center;gap:8px;padding:6px;">
+              <input type="checkbox" id="empHidden" style="width:auto;"> <strong>Ẩn nhân viên (khóa quyền)</strong>
+            </label>
+          </div>
+          <div style="margin-top:12px;display:flex;gap:10px;">
+            <button type="submit" class="btn btn-primary">Lưu nhân viên &amp; phân quyền</button>
+            <button type="button" class="btn" onclick="resetEmpForm()" style="background:#e2e8f0;">Làm mới</button>
+          </div>
+        </form>
+        <div class="table-wrap" style="margin-top:14px;">
+          <table>
+            <thead><tr><th>Họ tên</th><th>Chức vụ</th><th>SĐT</th><th>Email</th><th>Cấp</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+            <tbody id="empTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Quản lý chức vụ (A.4) -->
+      <section class="card">
+        <h2>🏷 Quản lý chức vụ (ẩn/xóa sẽ chuyển nhân viên về "nhân viên chưa phân quyền")</h2>
+        <div class="env-row" style="margin-bottom:12px;">
+          <input type="hidden" id="roleEditId">
+          <input type="text" id="roleNameInput" placeholder="Tên chức vụ mới..." style="flex:1;padding:10px;border:1.5px solid #cbd5e1;border-radius:8px;">
+          <button type="button" class="btn btn-primary" onclick="handleSaveRole()">Lưu chức vụ</button>
+        </div>
         <div class="table-wrap">
           <table>
-            <thead>
-              <tr>
-                <th>Tên / Tiêu đề</th>
-                <th>Vai trò</th>
-                <th>SĐT</th>
-                <th>Ghi chú</th>
-                <th>Cập nhật</th>
-                <th>Thao tác</th>
-              </tr>
-            </thead>
-            <tbody id="staffTableBody"></tbody>
+            <thead><tr><th>Tên chức vụ</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+            <tbody id="roleTableBody"></tbody>
           </table>
         </div>
       </section>
     </div>
 
-    <!-- TRANG 3: QUẢN LÝ DANH MỤC MÔI TRƯỜNG NUÔI -->
+    <!-- TRANG 3: MÔI TRƯỜNG NUÔI -->
     <div id="pageEnv" style="display:none;">
       <section class="card">
         <h2>🌍 Quản lý danh mục môi trường nuôi</h2>
@@ -175,32 +200,42 @@
         </div>
         <div class="admin-fish-scroll">
           <table>
-            <thead>
-              <tr>
-                <th>Tên môi trường nuôi</th>
-                <th style="width:180px;">Thao tác</th>
-              </tr>
-            </thead>
+            <thead><tr><th>Tên môi trường nuôi</th><th style="width:180px;">Thao tác</th></tr></thead>
             <tbody id="envTableBody"></tbody>
           </table>
         </div>
       </section>
     </div>
 
-    <!-- MỤC RIÊNG: LỊCH SỬ CHỈNH SỬA (MẶC ĐỊNH ẨN) -->
+    <!-- TRANG THÔNG BÁO BÁO GIÁ (A.3 & B) -->
+    <div id="pageQuotes" style="display:none;">
+      <section class="card">
+        <h2>📩 Thông báo yêu cầu báo giá từ khách hàng</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Khách hàng</th>
+                <th>Loài cá</th>
+                <th>Trạng thái</th>
+                <th>Giá tiền</th>
+                <th>Thời gian có thể nhận</th>
+                <th>Liên hệ</th>
+                <th>Gửi</th>
+              </tr>
+            </thead>
+            <tbody id="quoteAdminBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- LỊCH SỬ CHỈNH SỬA -->
     <section class="card" id="historySection" style="display:none;">
-      <h2>🕒 Lịch sử chỉnh sửa (bấm vào từng dòng để xem chi tiết &amp; ảnh)</h2>
+      <h2>🕒 Lịch sử chỉnh sửa</h2>
       <div class="admin-fish-scroll">
         <table>
-          <thead>
-            <tr>
-              <th>Thời gian</th>
-              <th>Người thực hiện</th>
-              <th>Hành động</th>
-              <th>Chi tiết (bấm để xem)</th>
-              <th>Xóa</th>
-            </tr>
-          </thead>
+          <thead><tr><th>Thời gian</th><th>Người thực hiện</th><th>Hành động</th><th>Chi tiết</th><th>Xóa</th></tr></thead>
           <tbody id="logTableBody"></tbody>
         </table>
       </div>
@@ -214,16 +249,18 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script src="data.js"></script>
   <script>
+    let currentUserAccess = null;
     let pendingMainFile = null;
     let pendingGalleryFiles = [];
-    let currentMainImage = '';
     let currentGalleryImages = [];
     let latestFishList = getFishList();
     let latestLogs = getLogs();
-    let latestStaff = getStaffNotes();
+    let latestStaffNotes = getStaffNotes();
+    let latestDirectory = getStaffDirectory();
+    let latestRoles = getStaffRoles();
+    let latestQuotes = [];
     let adminCategory = 'hot';
     let adminInitialized = false;
-
     const ADMIN_PAGE_SIZE = 30;
     let adminFishLimit = ADMIN_PAGE_SIZE;
     let adminLogLimit = ADMIN_PAGE_SIZE;
@@ -233,50 +270,54 @@
       document.getElementById('adminContent').innerHTML = `
         <div class="card" style="text-align:center;color:#e63946;">
           <h2>⛔ Không có quyền truy cập</h2>
-          <p>Trang này chỉ dành riêng cho tài khoản <strong>Admin</strong>.</p>
+          <p>Trang này chỉ dành cho Admin hoặc Nhân viên được phân quyền.</p>
           <p style="margin-top:15px;"><a href="index.html" class="btn btn-primary">Quay về trang chủ</a></p>
         </div>
       `;
     }
 
+    function applyPermissionsUI(user) {
+      const badge = document.getElementById('roleBadge');
+      if (user.role === 'admin') badge.textContent = '(Admin)';
+      else if (user.role === 'staff_1') badge.textContent = '(Nhân viên cấp 1)';
+      else badge.textContent = '(Nhân viên cấp 2)';
+
+      const isAdmin = canManageStaffAndRoles(user);
+      const canEnvLog = canManageLogsAndEnv(user);
+      document.getElementById('navStaffBtn').style.display = isAdmin ? '' : 'none';
+      document.getElementById('navEnvBtn').style.display = canEnvLog ? '' : 'none';
+      document.getElementById('toggleHistoryBtn').style.display = canEnvLog ? '' : 'none';
+      document.getElementById('navQuotesBtn').style.display = '';
+    }
+
     function switchAdminPage(page) {
+      if (page === 'staff' && !canManageStaffAndRoles(currentUserAccess)) return alert('Chỉ Admin mới truy cập được mục này.');
+      if ((page === 'env') && !canManageLogsAndEnv(currentUserAccess)) return alert('Nhân viên cấp 2 không có quyền truy cập mục này.');
+
       document.getElementById('pageFish').style.display = page === 'fish' ? 'block' : 'none';
       document.getElementById('pageStaff').style.display = page === 'staff' ? 'block' : 'none';
       document.getElementById('pageEnv').style.display = page === 'env' ? 'block' : 'none';
+      document.getElementById('pageQuotes').style.display = page === 'quotes' ? 'block' : 'none';
 
       document.getElementById('navFishBtn').classList.toggle('active', page === 'fish');
       document.getElementById('navStaffBtn').classList.toggle('active', page === 'staff');
       document.getElementById('navEnvBtn').classList.toggle('active', page === 'env');
+      document.getElementById('navQuotesBtn').classList.toggle('active', page === 'quotes');
     }
 
     function toggleHistorySection() {
+      if (!canManageLogsAndEnv(currentUserAccess)) return alert('Nhân viên cấp 2 không có quyền xem lịch sử.');
       const sec = document.getElementById('historySection');
       const btn = document.getElementById('toggleHistoryBtn');
       const isHidden = sec.style.display === 'none';
       sec.style.display = isHidden ? 'block' : 'none';
       btn.classList.toggle('active', isHidden);
       btn.textContent = isHidden ? '🕒 Ẩn lịch sử chỉnh sửa' : '🕒 Mở lịch sử chỉnh sửa';
-      if (isHidden) sec.scrollIntoView({ behavior: 'smooth' });
     }
 
-    function setAdminCategory(cat) {
-      adminCategory = cat;
-      adminFishLimit = ADMIN_PAGE_SIZE;
-      document.getElementById('admTabHot').classList.toggle('active', cat === 'hot');
-      document.getElementById('admTabNormal').classList.toggle('active', cat === 'normal');
-      document.getElementById('admTabHidden').classList.toggle('active', cat === 'hidden');
-      renderTable();
-    }
-
-    function loadMoreAdminFish() {
-      adminFishLimit += ADMIN_PAGE_SIZE;
-      renderTable();
-    }
-
-    function loadMoreAdminLogs() {
-      adminLogLimit += ADMIN_PAGE_SIZE;
-      renderLogs(latestLogs);
-    }
+    function setAdminCategory(cat) { adminCategory = cat; adminFishLimit = ADMIN_PAGE_SIZE; renderTable(); }
+    function loadMoreAdminFish() { adminFishLimit += ADMIN_PAGE_SIZE; renderTable(); }
+    function loadMoreAdminLogs() { adminLogLimit += ADMIN_PAGE_SIZE; renderLogs(latestLogs); }
 
     function populateAdminEnvSelect(envs) {
       const sel = document.getElementById('fishEnvSelect');
@@ -289,14 +330,11 @@
     function renderEnvManagerTable(envs = []) {
       const tbody = document.getElementById('envTableBody');
       if (!tbody) return;
-      if (!envs.length) {
-        tbody.innerHTML = '<tr><td colspan="2" style="text-align:center;color:#64748b;">Chưa có môi trường nuôi nào.</td></tr>';
-        return;
-      }
+      if (!envs.length) { tbody.innerHTML = '<tr><td colspan="2">Chưa có môi trường.</td></tr>'; return; }
       tbody.innerHTML = envs.map(env => `
         <tr>
           <td><strong>${escapeHtml(env)}</strong></td>
-          <td style="display:flex;gap:6px;flex-wrap:wrap;">
+          <td style="display:flex;gap:6px;">
             <button type="button" class="btn btn-edit" onclick="handleEditEnv('${escapeHtml(env)}')">Sửa</button>
             <button type="button" class="btn btn-del" onclick="handleDeleteEnv('${escapeHtml(env)}')">Xóa</button>
           </td>
@@ -304,53 +342,18 @@
       `).join('');
     }
 
-    function syncEnvUI(updated) {
-      populateAdminEnvSelect(updated);
-      renderEnvManagerTable(updated);
-    }
-
-    async function handleAddEnvironment() {
-      const input = document.getElementById('newEnvInput');
-      const val = input.value.trim();
-      if (!val) return alert('Nhập tên môi trường nuôi cần thêm.');
-      const updated = await addEnvironmentOption(val);
-      syncEnvUI(updated);
-      document.getElementById('fishEnvSelect').value = val;
-      input.value = '';
-    }
-
-    async function handleCreateEnvFromManager() {
-      const input = document.getElementById('manageEnvInput');
-      const val = input.value.trim();
-      if (!val) return alert('Vui lòng nhập tên môi trường nuôi.');
-      const updated = await addEnvironmentOption(val);
-      syncEnvUI(updated);
-      input.value = '';
-    }
-
-    async function handleEditEnv(oldEnv) {
-      const nextEnv = prompt('Nhập tên môi trường nuôi mới:', oldEnv);
-      if (!nextEnv || nextEnv.trim() === oldEnv) return;
-      const updated = await updateEnvironmentOption(oldEnv, nextEnv.trim());
-      syncEnvUI(updated);
-      renderTable();
-    }
-
-    async function handleDeleteEnv(env) {
-      if (!confirm(`Xóa môi trường "${env}" khỏi danh mục?`)) return;
-      const updated = await deleteEnvironmentOption(env);
-      syncEnvUI(updated);
-    }
+    function syncEnvUI(updated) { populateAdminEnvSelect(updated); renderEnvManagerTable(updated); }
+    async function handleAddEnvironment() { const v = document.getElementById('newEnvInput').value.trim(); if (!v) return; syncEnvUI(await addEnvironmentOption(v)); document.getElementById('fishEnvSelect').value = v; document.getElementById('newEnvInput').value = ''; }
+    async function handleCreateEnvFromManager() { const v = document.getElementById('manageEnvInput').value.trim(); if (!v) return; syncEnvUI(await addEnvironmentOption(v)); document.getElementById('manageEnvInput').value = ''; }
+    async function handleEditEnv(oldEnv) { const next = prompt('Tên môi trường mới:', oldEnv); if (!next || next.trim() === oldEnv) return; syncEnvUI(await updateEnvironmentOption(oldEnv, next.trim())); renderTable(); }
+    async function handleDeleteEnv(env) { if (!confirm(`Xóa môi trường "${env}"?`)) return; syncEnvUI(await deleteEnvironmentOption(env)); }
 
     function renderGalleryPreview() {
       const wrap = document.getElementById('galleryPreview');
-      if (!currentGalleryImages.length) {
-        wrap.innerHTML = '<small style="color:#64748b;">Chưa có ảnh phụ nào.</small>';
-        return;
-      }
+      if (!currentGalleryImages.length) { wrap.innerHTML = '<small style="color:#64748b;">Chưa có ảnh phụ.</small>'; return; }
       wrap.innerHTML = currentGalleryImages.map((src, i) => `
-        <div class="gallery-thumb-card" title="Ảnh chi tiết ${i + 1}">
-          <img src="${escapeHtml(src)}" alt="Ảnh phụ ${i + 1}" onerror="this.style.opacity='0.35';">
+        <div class="gallery-thumb-card">
+          <img src="${escapeHtml(src)}" alt="Ảnh phụ ${i + 1}">
           <div class="gallery-thumb-actions">
             <button type="button" onclick="moveGalleryItem(${i}, -1)" ${i === 0 ? 'disabled' : ''}>◀</button>
             <button type="button" onclick="moveGalleryItem(${i}, 1)" ${i === currentGalleryImages.length - 1 ? 'disabled' : ''}>▶</button>
@@ -359,174 +362,77 @@
         </div>
       `).join('');
     }
-
-    function removeGalleryAt(index) {
-      currentGalleryImages.splice(index, 1);
-      renderGalleryPreview();
-    }
-
-    function moveGalleryItem(index, delta) {
-      const target = index + delta;
-      if (target < 0 || target >= currentGalleryImages.length) return;
-      const copy = [...currentGalleryImages];
-      const [item] = copy.splice(index, 1);
-      copy.splice(target, 0, item);
-      currentGalleryImages = copy;
-      renderGalleryPreview();
-    }
-
-    function clearGalleryImages() {
-      currentGalleryImages = [];
-      pendingGalleryFiles = [];
-      document.getElementById('fishGalleryFiles').value = '';
-      document.getElementById('fishGalleryUrls').value = '';
-      renderGalleryPreview();
-    }
+    function removeGalleryAt(i) { currentGalleryImages.splice(i, 1); renderGalleryPreview(); }
+    function moveGalleryItem(i, d) { const t = i + d; if (t < 0 || t >= currentGalleryImages.length) return; const c = [...currentGalleryImages]; const [x] = c.splice(i, 1); c.splice(t, 0, x); currentGalleryImages = c; renderGalleryPreview(); }
+    function clearGalleryImages() { currentGalleryImages = []; pendingGalleryFiles = []; document.getElementById('fishGalleryFiles').value = ''; document.getElementById('fishGalleryUrls').value = ''; renderGalleryPreview(); }
 
     document.getElementById('fishMainImageFile').addEventListener('change', e => {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
+      const file = e.target.files && e.target.files[0]; if (!file) return;
       pendingMainFile = file;
-      currentMainImage = URL.createObjectURL(file);
-      document.getElementById('fishImagePreview').src = currentMainImage;
+      document.getElementById('fishImagePreview').src = URL.createObjectURL(file);
       document.getElementById('fishImageInfo').textContent = `Sẽ tải lên Cloudinary: ${file.name}`;
-      document.getElementById('fishImageInfo').style.color = '#2a9d8f';
     });
-
     document.getElementById('fishMainImageUrl').addEventListener('input', e => {
-      const url = e.target.value.trim();
-      if (!url) return;
-      pendingMainFile = null;
-      currentMainImage = url;
-      document.getElementById('fishImagePreview').src = url;
-      document.getElementById('fishImageInfo').textContent = 'Đang dùng URL ảnh nhập tay';
-      document.getElementById('fishImageInfo').style.color = '#0077b6';
+      const u = e.target.value.trim(); if (!u) return;
+      pendingMainFile = null; document.getElementById('fishImagePreview').src = u;
     });
-
     document.getElementById('fishGalleryFiles').addEventListener('change', e => {
       const files = [...(e.target.files || [])].filter(f => f.type.startsWith('image/'));
       pendingGalleryFiles.push(...files);
-      const previews = files.map(f => URL.createObjectURL(f));
-      currentGalleryImages.push(...previews);
+      currentGalleryImages.push(...files.map(f => URL.createObjectURL(f)));
       renderGalleryPreview();
     });
+    document.getElementById('adminSearchFish').addEventListener('input', () => { adminFishLimit = ADMIN_PAGE_SIZE; renderTable(); });
 
-    document.getElementById('adminSearchFish').addEventListener('input', () => {
-      adminFishLimit = ADMIN_PAGE_SIZE;
-      renderTable();
-    });
+    function parseGalleryUrlInput(raw) { return String(raw || '').split(/[\r\n,;\s]+/).map(s => s.trim()).filter(isSafeImageUrl); }
+    function appendGalleryUrlsFromInput() {
+      const el = document.getElementById('fishGalleryUrls');
+      const urls = parseGalleryUrlInput(el.value);
+      if (!urls.length) return alert('Không có URL hợp lệ.');
+      currentGalleryImages = [...new Set([...currentGalleryImages.filter(isSafeImageUrl), ...urls])];
+      el.value = ''; renderGalleryPreview();
+    }
 
     function renderTable() {
       const tbody = document.getElementById('fishTableBody');
-      if (!tbody) return;
-      const keyword = removeVietnameseTones(document.getElementById('adminSearchFish').value.trim());
-      const isSearching = keyword.length > 0;
-      document.getElementById('adminCatTabs').style.opacity = isSearching ? '0.45' : '1';
-
+      const kw = removeVietnameseTones(document.getElementById('adminSearchFish').value.trim());
+      const searching = kw.length > 0;
       const filtered = latestFishList.filter(f => {
-        if (isSearching) return removeVietnameseTones(f.name).includes(keyword);
+        if (searching) return removeVietnameseTones(f.name).includes(kw);
         if (adminCategory === 'hidden') return f.hidden === true;
         if (f.hidden) return false;
-        if (adminCategory === 'hot') return f.hot === true;
-        return !f.hot;
+        return adminCategory === 'hot' ? f.hot === true : !f.hot;
       });
-
-      if (!filtered.length) {
-        tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:#64748b;padding:18px;">Không có loài cá nào trong mục này.</td></tr>';
-        return;
-      }
-
-      const visibleFish = filtered.slice(0, adminFishLimit);
-      const remaining = filtered.length - visibleFish.length;
-
-      tbody.innerHTML = visibleFish.map(f => `
+      if (!filtered.length) { tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;">Không có cá.</td></tr>'; return; }
+      const vis = filtered.slice(0, adminFishLimit);
+      const rem = filtered.length - vis.length;
+      tbody.innerHTML = vis.map(f => `
         <tr>
           <td><strong>${escapeHtml(f.name)}</strong></td>
           <td>${escapeHtml(f.env || '')}</td>
           <td>${f.hidden ? '🚫 Đang ẩn' : (f.hot ? '🔥 Bán chạy' : 'Cá khác')}</td>
           <td style="display:flex;gap:6px;flex-wrap:wrap;">
             <button type="button" class="btn btn-edit" onclick="editFish('${escapeHtml(f.id)}')">Sửa</button>
-            <button type="button" class="btn ${f.hidden ? 'btn-show' : 'btn-toggle'}" onclick="toggleHideFish('${escapeHtml(f.id)}')">
-              ${f.hidden ? 'Hiện' : 'Ẩn'}
-            </button>
+            <button type="button" class="btn ${f.hidden ? 'btn-show' : 'btn-toggle'}" onclick="toggleHideFish('${escapeHtml(f.id)}')">${f.hidden ? 'Hiện' : 'Ẩn'}</button>
             <button type="button" class="btn btn-del" onclick="deleteFish('${escapeHtml(f.id)}')">Xóa</button>
           </td>
         </tr>
-      `).join('');
-
-      if (remaining > 0) {
-        tbody.innerHTML += `
-          <tr>
-            <td colspan="4" style="text-align:center;padding:12px;background:#f8fdff;">
-              <button type="button" class="btn btn-primary" onclick="loadMoreAdminFish()">
-                Xem thêm cá (còn ${remaining} loài)
-              </button>
-            </td>
-          </tr>
-        `;
-      }
+      `).join('') + (rem > 0 ? `<tr><td colspan="4" style="text-align:center;"><button type="button" class="btn btn-primary" onclick="loadMoreAdminFish()">Xem thêm (${rem})</button></td></tr>` : '');
     }
 
     async function toggleHideFish(id) {
-      const list = [...latestFishList];
-      const idx = list.findIndex(x => x.id === id);
-      if (idx === -1) return;
-      const nextHidden = !list[idx].hidden;
-      list[idx] = { ...list[idx], hidden: nextHidden };
-      latestFishList = list;
-      renderTable();
-      await saveFishList(list);
-      await addLog(
-        nextHidden ? 'Ẩn cá' : 'Hiện cá',
-        `${nextHidden ? 'Ẩn' : 'Hiện lại'} loài cá "${list[idx].name}"`,
-        {
-          fishId: list[idx].id,
-          fishName: list[idx].name,
-          env: list[idx].env,
-          hot: list[idx].hot,
-          hidden: nextHidden,
-          desc: list[idx].desc,
-          mainImage: list[idx].image,
-          galleryImages: list[idx].gallery || [],
-          changes: nextHidden ? 'Chuyển sang mục Cá ẩn / Hết hàng' : 'Chuyển lại về mục Cá đang bán'
-        }
-      );
+      const list = [...latestFishList]; const idx = list.findIndex(x => x.id === id); if (idx === -1) return;
+      list[idx] = { ...list[idx], hidden: !list[idx].hidden };
+      latestFishList = list; renderTable(); await saveFishList(list);
+      await addLog(list[idx].hidden ? 'Ẩn cá' : 'Hiện cá', `${list[idx].name}`, { fishId: list[idx].id, fishName: list[idx].name });
     }
 
-    // ---------- tách link ---------
-    function parseGalleryUrlInput(rawText) {
-      return String(rawText || '')
-        .split(/[\r\n,;\s]+/)
-        .map(s => s.trim())
-        .filter(isSafeImageUrl);
-    }
-
-    function appendGalleryUrlsFromInput() {
-      const el = document.getElementById('fishGalleryUrls');
-      const urls = parseGalleryUrlInput(el.value);
-      if (!urls.length) {
-        alert('Không tìm thấy URL ảnh hợp lệ nào (cần bắt đầu bằng http:// hoặc https://).');
-        return;
-      }
-      const existing = currentGalleryImages.filter(isSafeImageUrl);
-      currentGalleryImages = [...new Set([...existing, ...urls])];
-      el.value = '';
-      renderGalleryPreview();
-    }
-
-    // ------------ Check ảnh -----
-    function checkImageLoads(url, timeoutMs = 4000) {
-      return new Promise(resolve => {
-        if (!url) return resolve(false);
-        if (/^images\//i.test(url)) return resolve(true);
-        const img = new Image();
-        let done = false;
-        const finish = ok => { if (!done) { done = true; resolve(ok); } };
-        const timer = setTimeout(() => finish(false), timeoutMs);
-        img.onload = () => { clearTimeout(timer); finish(true); };
-        img.onerror = () => { clearTimeout(timer); finish(false); };
-        img.src = url;
-      });
+    async function deleteFish(id) {
+      if (!confirm('Xóa loài cá này?')) return;
+      const target = latestFishList.find(x => x.id === id);
+      const list = latestFishList.filter(x => x.id !== id);
+      latestFishList = list; renderTable(); await saveFishList(list);
+      if (target) await addLog('Xóa cá', `Xóa "${target.name}"`, { fishId: id, fishName: target.name });
     }
 
     document.getElementById('fishForm').addEventListener('submit', async e => {
@@ -538,123 +444,40 @@
       const hidden = document.getElementById('fishHidden').checked;
       const desc = document.getElementById('fishDesc').value.trim();
       const manualMainUrl = document.getElementById('fishMainImageUrl').value.trim();
-      const manualGalleryUrls = parseGalleryUrlInput(document.getElementById('fishGalleryUrls').value);
+      const manualGallery = parseGalleryUrlInput(document.getElementById('fishGalleryUrls').value);
       const list = [...latestFishList];
-      const existingItem = editId ? list.find(f => f.id === editId) : null;
-      const fishFolder = editId || removeVietnameseTones(name).replace(/\s+/g, '-');
+      const existing = editId ? list.find(f => f.id === editId) : null;
+      const folder = editId || removeVietnameseTones(name).replace(/\s+/g, '-');
 
-      let finalMainImg = '';
-      try {
-        if (pendingMainFile) {
-          finalMainImg = await uploadImageToCloudinary(pendingMainFile, fishFolder);
-        } else if (manualMainUrl && isSafeImageUrl(manualMainUrl)) {
-          finalMainImg = manualMainUrl;
-        } else if (existingItem && isSafeImageUrl(existingItem.image)) {
-          finalMainImg = existingItem.image;
-        }
+      let finalMain = pendingMainFile ? await uploadImageToCloudinary(pendingMainFile, folder)
+        : (isSafeImageUrl(manualMainUrl) ? manualMainUrl : (existing && isSafeImageUrl(existing.image) ? existing.image : ''));
+      if (!finalMain) return alert('Cần chọn ảnh hoặc dán URL hợp lệ.');
 
-        if (!finalMainImg) {
-          alert('Vui lòng chọn ảnh đại diện hoặc dán URL ảnh hợp lệ.');
-          return;
-        }
+      const uploadedGallery = [];
+      for (const f of pendingGalleryFiles) uploadedGallery.push(await uploadImageToCloudinary(f, `${folder}/gallery`));
+      const finalGallery = [...new Set([...currentGalleryImages.filter(isSafeImageUrl), ...manualGallery, ...uploadedGallery])];
 
-        const existingGalleryUrls = currentGalleryImages.filter(isSafeImageUrl);
-        const uploadedGalleryUrls = [];
-        for (const f of pendingGalleryFiles) {
-          uploadedGalleryUrls.push(await uploadImageToCloudinary(f, `${fishFolder}/gallery`));
-        }
-        const finalGallery = [...new Set([...existingGalleryUrls, ...manualGalleryUrls, ...uploadedGalleryUrls])];
-
-        // Kiểm tra link ảnh phụ trước khi lưu
-        const validGallery = [];
-        const brokenGallery = [];
-        for (const u of finalGallery) {
-          if (await checkImageLoads(u)) validGallery.push(u);
-          else brokenGallery.push(u);
-        }
-        if (brokenGallery.length && !confirm(`Có ${brokenGallery.length} ảnh phụ không tải được. Vẫn lưu các ảnh hợp lệ?`)) {
-          return;
-        }
-        const finalGalleryChecked = validGallery;
-
-        if (editId && existingItem) {
-          const idx = list.findIndex(f => f.id === editId);
-          list[idx] = {
-            ...existingItem,
-            name,
-            image: finalMainImg,
-            env,
-            hot,
-            hidden,
-            desc,
-            gallery: finalGalleryChecked
-          };
-          latestFishList = list;
-          renderTable();
-          await saveFishList(list);
-          await addLog('Cập nhật cá', `Cập nhật "${name}"`, {
-            fishId: existingItem.id,
-            fishName: name,
-            env,
-            hot,
-            hidden,
-            desc,
-            mainImage: finalMainImg,
-            galleryImages: finalGalleryChecked,
-            changes: `Tên: ${name} | Môi trường: ${env} | Bán chạy: ${hot ? 'Có' : 'Không'} | Ẩn: ${hidden ? 'Có' : 'Không'} | Ảnh phụ: ${finalGalleryChecked.length}`
-          });
-        } else {
-          const newId = removeVietnameseTones(name).replace(/\s+/g, '-') + '-' + Date.now();
-          list.push({
-            id: newId,
-            name,
-            image: finalMainImg,
-            env,
-            hot,
-            hidden,
-            desc,
-            gallery: finalGalleryChecked
-          });
-          latestFishList = list;
-          renderTable();
-          await saveFishList(list);
-          await addLog('Thêm mới', `Thêm loài cá "${name}"`, {
-            fishId: newId,
-            fishName: name,
-            env,
-            hot,
-            hidden,
-            desc,
-            mainImage: finalMainImg,
-            galleryImages: finalGalleryChecked,
-            changes: `Thêm mới cá "${name}", môi trường "${env}", kèm ${finalGalleryChecked.length} ảnh phụ.`
-          });
-        }
-        resetForm();
-      } catch (err) {
-        console.error('Lỗi khi lưu loài cá:', err);
-        alert('Không thể lưu loài cá: ' + err.message);
+      if (existing) {
+        const idx = list.findIndex(f => f.id === editId);
+        list[idx] = { ...existing, name, image: finalMain, env, hot, hidden, desc, gallery: finalGallery };
+      } else {
+        list.push({ id: folder + '-' + Date.now(), name, image: finalMain, env, hot, hidden, desc, gallery: finalGallery });
       }
+      latestFishList = list; renderTable(); await saveFishList(list);
+      await addLog(existing ? 'Cập nhật cá' : 'Thêm mới', name, { fishName: name, env, hot, hidden, desc, mainImage: finalMain, galleryImages: finalGallery });
+      resetForm();
     });
 
     function editFish(id) {
-      const f = latestFishList.find(x => x.id === id);
-      if (!f) return;
+      const f = latestFishList.find(x => x.id === id); if (!f) return;
       document.getElementById('editId').value = f.id;
       document.getElementById('fishName').value = f.name;
-      populateAdminEnvSelect(getEnvironmentsList());
       if (f.env) document.getElementById('fishEnvSelect').value = f.env;
       document.getElementById('fishHot').checked = !!f.hot;
       document.getElementById('fishHidden').checked = !!f.hidden;
       document.getElementById('fishDesc').value = f.desc || '';
-      pendingMainFile = null;
-      pendingGalleryFiles = [];
-      currentMainImage = '';
       document.getElementById('fishMainImageUrl').value = isSafeImageUrl(f.image) ? f.image : '';
-      document.getElementById('fishGalleryUrls').value = '';
       document.getElementById('fishImagePreview').src = f.image || PREVIEW_PLACEHOLDER;
-      document.getElementById('fishImageInfo').textContent = 'Giữ ảnh cũ nếu không chọn ảnh/URL mới';
-      document.getElementById('fishImageInfo').style.color = '#64748b';
       currentGalleryImages = Array.isArray(f.gallery) ? f.gallery.filter(isSafeImageUrl) : [];
       renderGalleryPreview();
       document.getElementById('formTitle').textContent = '✏️ Đang sửa: ' + f.name;
@@ -665,13 +488,8 @@
     function resetForm() {
       document.getElementById('fishForm').reset();
       document.getElementById('editId').value = '';
-      pendingMainFile = null;
-      pendingGalleryFiles = [];
-      currentMainImage = '';
-      currentGalleryImages = [];
+      pendingMainFile = null; pendingGalleryFiles = []; currentGalleryImages = [];
       document.getElementById('fishImagePreview').src = PREVIEW_PLACEHOLDER;
-      document.getElementById('fishImageInfo').textContent = 'Thêm mới cần chọn ảnh hoặc dán URL';
-      document.getElementById('fishImageInfo').style.color = '#64748b';
       renderGalleryPreview();
       document.getElementById('formTitle').textContent = '➕ Thêm loài cá giống mới';
       document.getElementById('cancelEditBtn').style.display = 'none';
@@ -680,55 +498,120 @@
     function renderLogs(logs = []) {
       latestLogs = Array.isArray(logs) ? logs : [];
       const tbody = document.getElementById('logTableBody');
-      if (!latestLogs.length) {
-        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#64748b;">Chưa có lịch sử chỉnh sửa nào.</td></tr>';
-        return;
-      }
-
-      const visibleLogs = latestLogs.slice(0, adminLogLimit);
-      const remaining = latestLogs.length - visibleLogs.length;
-
-      tbody.innerHTML = visibleLogs.map(l => `
+      if (!latestLogs.length) { tbody.innerHTML = '<tr><td colspan="5">Chưa có lịch sử.</td></tr>'; return; }
+      const vis = latestLogs.slice(0, adminLogLimit);
+      const rem = latestLogs.length - vis.length;
+      tbody.innerHTML = vis.map(l => `
         <tr>
           <td>${escapeHtml(l.time)}</td>
           <td><strong>${escapeHtml(l.userName)}</strong><br><small>${escapeHtml(l.userEmail)}</small></td>
           <td>${escapeHtml(l.action)}</td>
-          <td>
-            <a class="log-link" href="lich_su_chi_tiet.html?id=${encodeURIComponent(l.id)}">
-              ${escapeHtml(l.detail)} ↗
-            </a>
-          </td>
-          <td>
-            <button type="button" class="btn btn-del" onclick="handleDeleteLog('${escapeHtml(l.id)}')">Xóa</button>
+          <td><a class="log-link" href="lich_su_chi_tiet.html?id=${encodeURIComponent(l.id)}">${escapeHtml(l.detail)} ↗</a></td>
+          <td><button type="button" class="btn btn-del" onclick="handleDeleteLog('${escapeHtml(l.id)}')">Xóa</button></td>
+        </tr>
+      `).join('') + (rem > 0 ? `<tr><td colspan="5" style="text-align:center;"><button type="button" class="btn btn-primary" onclick="loadMoreAdminLogs()">Xem thêm (${rem})</button></td></tr>` : '');
+    }
+    async function handleDeleteLog(id) { if (!confirm('Xóa lịch sử này?')) return; await deleteLogEntry(id); }
+
+    // --- Trang 2: Chức vụ, Nhân viên, Ghi chú ---
+    function renderRolesUI(roles = latestRoles) {
+      latestRoles = roles;
+      const activeRoles = roles.filter(r => !r.hidden);
+      const empSel = document.getElementById('empRoleSelect');
+      empSel.innerHTML = activeRoles.map(r => `<option value="${escapeHtml(r.name)}">${escapeHtml(r.name)}</option>`).join('');
+      if (!activeRoles.some(r => r.name === DEFAULT_STAFF_ROLE)) {
+        empSel.innerHTML += `<option value="${DEFAULT_STAFF_ROLE}">${DEFAULT_STAFF_ROLE}</option>`;
+      }
+
+      document.getElementById('roleTableBody').innerHTML = roles.map(r => `
+        <tr>
+          <td><strong>${escapeHtml(r.name)}</strong></td>
+          <td>${r.hidden ? '🚫 Đang ẩn' : 'Hoạt động'}</td>
+          <td style="display:flex;gap:6px;flex-wrap:wrap;">
+            ${r.name === DEFAULT_STAFF_ROLE ? '<small style="color:#64748b;">Mặc định</small>' : `
+              <button type="button" class="btn btn-edit" onclick="editRole('${escapeHtml(r.id)}','${escapeHtml(r.name)}')">Sửa</button>
+              <button type="button" class="btn btn-toggle" onclick="handleHideRole('${escapeHtml(r.id)}','${escapeHtml(r.name)}')">Ẩn</button>
+              <button type="button" class="btn btn-del" onclick="handleDeleteRole('${escapeHtml(r.id)}','${escapeHtml(r.name)}')">Xóa</button>
+            `}
           </td>
         </tr>
       `).join('');
-
-      if (remaining > 0) {
-        tbody.innerHTML += `
-          <tr>
-            <td colspan="5" style="text-align:center;padding:12px;background:#f8fdff;">
-              <button type="button" class="btn btn-primary" onclick="loadMoreAdminLogs()">
-                Xem thêm lịch sử (còn ${remaining} mục)
-              </button>
-            </td>
-          </tr>
-        `;
-      }
     }
 
-    async function handleDeleteLog(logId) {
-      if (!confirm('Xóa lịch sử chỉnh sửa này? (Thao tác này sẽ không ghi thêm lịch sử mới)')) return;
-      await deleteLogEntry(logId);
+    function editRole(id, name) { document.getElementById('roleEditId').value = id; document.getElementById('roleNameInput').value = name; }
+    async function handleSaveRole() {
+      const id = document.getElementById('roleEditId').value || undefined;
+      const name = document.getElementById('roleNameInput').value.trim();
+      if (!name) return;
+      await saveStaffRole({ id, name, hidden: false });
+      document.getElementById('roleEditId').value = ''; document.getElementById('roleNameInput').value = '';
+    }
+    async function handleHideRole(id, name) { if (!confirm(`Ẩn chức vụ "${name}"? Nhân viên thuộc chức vụ này sẽ chuyển về "${DEFAULT_STAFF_ROLE}".`)) return; await hideStaffRole(id, name); }
+    async function handleDeleteRole(id, name) { if (!confirm(`Xóa chức vụ "${name}"? Nhân viên thuộc chức vụ này sẽ chuyển về "${DEFAULT_STAFF_ROLE}".`)) return; await deleteStaffRole(id, name); }
+
+    function renderDirectoryUI(list = latestDirectory) {
+      latestDirectory = list;
+      const visibleEmp = list.filter(e => !e.hidden);
+      document.getElementById('staffNameDatalist').innerHTML = visibleEmp.map(e => `<option value="${escapeHtml(e.name)}"></option>`).join('');
+
+      document.getElementById('empTableBody').innerHTML = !list.length
+        ? '<tr><td colspan="7">Chưa có nhân viên.</td></tr>'
+        : list.map(e => `
+            <tr>
+              <td><strong>${escapeHtml(e.name)}</strong></td>
+              <td>${escapeHtml(e.role || DEFAULT_STAFF_ROLE)}</td>
+              <td>${escapeHtml(e.phone || '')}</td>
+              <td>${escapeHtml(e.email || '')}</td>
+              <td>Cấp ${Number(e.level) === 1 ? 1 : 2}</td>
+              <td>${e.hidden ? '🚫 Ẩn' : 'Hoạt động'}</td>
+              <td style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-edit" onclick="editEmp('${escapeHtml(e.id)}')">Sửa</button>
+                <button type="button" class="btn btn-del" onclick="handleDeleteEmp('${escapeHtml(e.id)}','${escapeHtml(e.email || '')}')">Xóa</button>
+              </td>
+            </tr>
+          `).join('');
     }
 
-    function renderStaffTable(list = []) {
-      latestStaff = list;
+    function onStaffPickerInput(val) {
+      const emp = latestDirectory.find(e => !e.hidden && e.name.toLowerCase() === String(val || '').trim().toLowerCase());
+      if (!emp) return;
+      document.getElementById('staffEmployeeId').value = emp.id;
+      document.getElementById('staffName').value = emp.name;
+      document.getElementById('staffRole').value = emp.role || DEFAULT_STAFF_ROLE;
+      document.getElementById('staffPhone').value = emp.phone || '';
+    }
+
+    document.getElementById('empForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      await saveStaffDirectoryAndPermission({
+        id: document.getElementById('empEditId').value || undefined,
+        name: document.getElementById('empName').value.trim(),
+        role: document.getElementById('empRoleSelect').value,
+        phone: document.getElementById('empPhone').value.trim(),
+        email: document.getElementById('empEmail').value.trim().toLowerCase(),
+        level: Number(document.getElementById('empLevelSelect').value),
+        hidden: document.getElementById('empHidden').checked
+      });
+      resetEmpForm();
+    });
+
+    function editEmp(id) {
+      const e = latestDirectory.find(x => x.id === id); if (!e) return;
+      document.getElementById('empEditId').value = e.id;
+      document.getElementById('empName').value = e.name;
+      document.getElementById('empRoleSelect').value = e.role || DEFAULT_STAFF_ROLE;
+      document.getElementById('empPhone').value = e.phone || '';
+      document.getElementById('empEmail').value = e.email || '';
+      document.getElementById('empLevelSelect').value = String(e.level || 2);
+      document.getElementById('empHidden').checked = !!e.hidden;
+    }
+    function resetEmpForm() { document.getElementById('empForm').reset(); document.getElementById('empEditId').value = ''; }
+    async function handleDeleteEmp(id, email) { if (!confirm('Xóa nhân viên này?')) return; await deleteStaffDirectoryItem(id, email); }
+
+    function renderStaffTable(list = latestStaffNotes) {
+      latestStaffNotes = list;
       const tbody = document.getElementById('staffTableBody');
-      if (!list.length) {
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#64748b;">Chưa có nhân viên hoặc ghi chú nào.</td></tr>';
-        return;
-      }
+      if (!list.length) { tbody.innerHTML = '<tr><td colspan="6">Chưa có ghi chú.</td></tr>'; return; }
       tbody.innerHTML = list.map(s => `
         <tr>
           <td><strong>${escapeHtml(s.name)}</strong></td>
@@ -737,7 +620,7 @@
           <td>${escapeHtml(s.note)}</td>
           <td><small>${escapeHtml(s.updatedAt)}</small></td>
           <td>
-            <button type="button" class="btn btn-edit" onclick="editStaff('${escapeHtml(s.id)}')">Sửa</button>
+            <button type="button" class="btn btn-edit" onclick="editStaffNote('${escapeHtml(s.id)}')">Sửa</button>
             <button type="button" class="btn btn-del" onclick="deleteStaffNote('${escapeHtml(s.id)}')">Xóa</button>
           </td>
         </tr>
@@ -746,9 +629,12 @@
 
     document.getElementById('staffForm').addEventListener('submit', async e => {
       e.preventDefault();
+      const name = document.getElementById('staffName').value.trim();
+      if (!name) return alert('Vui lòng chọn tên nhân viên từ danh sách có sẵn.');
       await saveStaffNote({
         id: document.getElementById('staffEditId').value || undefined,
-        name: document.getElementById('staffName').value.trim(),
+        employeeId: document.getElementById('staffEmployeeId').value || '',
+        name,
         role: document.getElementById('staffRole').value.trim(),
         phone: document.getElementById('staffPhone').value.trim(),
         note: document.getElementById('staffNote').value.trim()
@@ -756,136 +642,73 @@
       resetStaffForm();
     });
 
-    function editStaff(id) {
-      const s = latestStaff.find(x => x.id === id);
-      if (!s) return;
+    function editStaffNote(id) {
+      const s = latestStaffNotes.find(x => x.id === id); if (!s) return;
       document.getElementById('staffEditId').value = s.id;
+      document.getElementById('staffEmployeeId').value = s.employeeId || '';
+      document.getElementById('staffSearchPicker').value = s.name;
       document.getElementById('staffName').value = s.name;
       document.getElementById('staffRole').value = s.role || '';
       document.getElementById('staffPhone').value = s.phone || '';
       document.getElementById('staffNote').value = s.note || '';
     }
+    function resetStaffForm() { document.getElementById('staffForm').reset(); document.getElementById('staffEditId').value = ''; document.getElementById('staffEmployeeId').value = ''; }
 
-    function resetStaffForm() {
-      document.getElementById('staffForm').reset();
-      document.getElementById('staffEditId').value = '';
+    // --- Báo giá ---
+    function renderQuotesAdmin(list = latestQuotes) {
+      latestQuotes = list;
+      const pending = list.filter(q => q.status !== 'answered').length;
+      document.getElementById('pendingQuoteCount').textContent = pending;
+      const tbody = document.getElementById('quoteAdminBody');
+      if (!list.length) { tbody.innerHTML = '<tr><td colspan="7">Chưa có yêu cầu báo giá.</td></tr>'; return; }
+      tbody.innerHTML = list.map(q => `
+        <tr>
+          <td><strong>${escapeHtml(q.customerName)}</strong><br><small>${escapeHtml(q.customerEmail)}</small></td>
+          <td>${escapeHtml(q.fishName)}</td>
+          <td>${q.status === 'answered' ? '✅ Đã trả' : '⏳ Chờ'}</td>
+          <td><input type="text" id="qPrice_${escapeHtml(q.id)}" value="${escapeHtml(q.priceText || '')}" placeholder="VD: 1.500đ/con" style="width:130px;padding:6px;"></td>
+          <td><input type="text" id="qTime_${escapeHtml(q.id)}" value="${escapeHtml(q.availableTime || '')}" placeholder="VD: Sáng mai 7h" style="width:130px;padding:6px;"></td>
+          <td><input type="text" id="qContact_${escapeHtml(q.id)}" value="${escapeHtml(q.contactNote || 'Zalo/Gọi: 0832553785')}" style="width:160px;padding:6px;"></td>
+          <td><button type="button" class="btn btn-primary" onclick="sendQuoteReply('${escapeHtml(q.id)}')">Trả giá</button></td>
+        </tr>
+      `).join('');
     }
 
-    // ------- Nhập hàng loạt -----------
-    function parseBulkLine(line) {
-      const raw = String(line || '').trim();
-      if (!raw || raw.startsWith('#')) return null;
-
-      let parts = raw.split(/\t|;/);
-      if (parts.length < 2) {
-        const firstComma = raw.indexOf(',');
-        if (firstComma === -1) return null;
-        const key = raw.slice(0, firstComma).trim();
-        const rest = raw.slice(firstComma + 1).trim();
-        const secondComma = rest.indexOf(',');
-        if (secondComma === -1) {
-          parts = [key, rest, ''];
-        } else {
-          parts = [key, rest.slice(0, secondComma).trim(), rest.slice(secondComma + 1).trim()];
-        }
-      }
-
-      const key = (parts[0] || '').trim();
-      const mainUrl = (parts[1] || '').trim();
-      const galleryRaw = (parts[2] || '').trim();
-      const galleryUrls = galleryRaw
-        ? galleryRaw.split(/[|]+/).map(s => s.trim()).filter(isSafeImageUrl)
-        : [];
-
-      return { key, mainUrl, galleryUrls };
+    async function sendQuoteReply(reqId) {
+      const priceText = document.getElementById(`qPrice_${reqId}`).value.trim();
+      const availableTime = document.getElementById(`qTime_${reqId}`).value.trim();
+      const contactNote = document.getElementById(`qContact_${reqId}`).value.trim();
+      if (!priceText) return alert('Vui lòng nhập giá tiền.');
+      await respondQuoteRequest(reqId, { priceText, availableTime, contactNote });
+      alert('Đã gửi kết quả báo giá cho khách hàng.');
     }
 
-    async function handleBulkImportImages() {
-      const textarea = document.getElementById('bulkImageInput');
-      const statusEl = document.getElementById('bulkImportStatus');
-      const appendGallery = document.getElementById('bulkAppendGallery').checked;
-      const lines = String(textarea.value || '').split(/\r?\n/);
-
-      const list = [...latestFishList];
-      let updatedCount = 0;
-      let skippedCount = 0;
-
-      for (const line of lines) {
-        const parsed = parseBulkLine(line);
-        if (!parsed || !parsed.key) {
-          if (line.trim()) skippedCount++;
-          continue;
-        }
-
-        const keyNorm = removeVietnameseTones(parsed.key);
-        const idx = list.findIndex(f =>
-          String(f.id).toLowerCase() === parsed.key.toLowerCase() ||
-          removeVietnameseTones(f.name) === keyNorm
-        );
-
-        if (idx === -1) {
-          skippedCount++;
-          continue;
-        }
-
-        const current = list[idx];
-        const nextMain = isSafeImageUrl(parsed.mainUrl) ? parsed.mainUrl : current.image;
-        const prevGallery = Array.isArray(current.gallery) ? current.gallery.filter(isSafeImageUrl) : [];
-        const nextGallery = appendGallery
-          ? [...new Set([...prevGallery, ...parsed.galleryUrls])]
-          : (parsed.galleryUrls.length ? [...new Set(parsed.galleryUrls)] : prevGallery);
-
-        if (!isSafeImageUrl(nextMain) && !parsed.galleryUrls.length) {
-          skippedCount++;
-          continue;
-        }
-
-        list[idx] = {
-          ...current,
-          image: nextMain,
-          gallery: nextGallery
-        };
-        updatedCount++;
-      }
-
-      if (!updatedCount) {
-        statusEl.textContent = `Không cập nhật được dòng nào (bỏ qua ${skippedCount} dòng).`;
-        return;
-      }
-
-      latestFishList = list;
-      renderTable();
-      await saveFishList(list);
-      await addLog('Nhập ảnh hàng loạt', `Cập nhật ảnh cho ${updatedCount} loài cá (bỏ qua ${skippedCount} dòng)`, {
-        changes: `Bulk import: ${updatedCount} cập nhật, ${skippedCount} bỏ qua, appendGallery=${appendGallery}`
-      });
-
-      textarea.value = '';
-      statusEl.textContent = `Đã cập nhật ${updatedCount} loài cá (bỏ qua ${skippedCount} dòng).`;
-    }
-
-    function initAdmin() {
+    function initAdmin(user) {
       if (adminInitialized) return;
       adminInitialized = true;
-      const initialEnvs = getEnvironmentsList();
-      syncEnvUI(initialEnvs);
+      applyPermissionsUI(user);
+      syncEnvUI(getEnvironmentsList());
       renderGalleryPreview();
+      renderRolesUI(getStaffRoles());
+      renderDirectoryUI(getStaffDirectory());
+      renderStaffTable(getStaffNotes());
+
       subscribeEnvironments(syncEnvUI);
-      subscribeFishList(list => {
-        latestFishList = list;
-        const envs = getEnvironmentsList();
-        syncEnvUI(envs);
-        renderTable();
-      });
-      subscribeLogs(renderLogs);
-      subscribeStaffNotes(renderStaffTable);
+      subscribeFishList(list => { latestFishList = list; syncEnvUI(getEnvironmentsList()); renderTable(); });
+      subscribeAllQuoteRequests(renderQuotesAdmin);
+      if (canManageLogsAndEnv(user)) subscribeLogs(renderLogs);
+      if (canManageStaffAndRoles(user)) {
+        subscribeStaffRoles(renderRolesUI);
+        subscribeStaffDirectory(renderDirectoryUI);
+        subscribeStaffNotes(renderStaffTable);
+      }
     }
 
-    fbAuth.onAuthStateChanged(fbUser => {
-      const user = normalizeUser(fbUser);
-      setSessionCache(user);
-      if (!user || user.role !== 'admin') showNoPermission();
-      else initAdmin();
+    fbAuth.onAuthStateChanged(async fbUser => {
+      const user = await refreshUserAccess(fbUser);
+      currentUserAccess = user;
+      if (!hasAdminPortalAccess(user)) showNoPermission();
+      else initAdmin(user);
     });
   </script>
 </body>

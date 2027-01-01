@@ -18,6 +18,7 @@ const CLOUDINARY_CONFIG = {
 
 const ADMIN_EMAIL = 'admin@baban.vn';
 const LEGACY_ADMIN_EMAIL = 'truongquockhanh8526@gmail.com';
+const DEFAULT_STAFF_ROLE = 'nhân viên chưa phân quyền';
 
 const DEFAULT_FISH = [
   { id: 'ca-chep', name: 'Cá Chép', image: 'images/ca-chep.jpg', hot: true, hidden: false, env: '', desc: 'Cá chép là loại cá nước ngọt phổ biến, dễ nuôi, sức đề kháng tốt và thường được chọn để thả phóng sanh.', gallery: [] },
@@ -50,12 +51,15 @@ const CACHE_KEYS = {
   REVIEWS: 'bb_fb_reviews_cache',
   LOGS: 'bb_fb_logs_cache',
   ENVS: 'bb_fb_envs_cache',
-  STAFF: 'bb_fb_staff_cache'
+  STAFF: 'bb_fb_staff_cache',
+  ROLES: 'bb_fb_roles_cache',
+  STAFF_DIR: 'bb_fb_staff_dir_cache',
+  STAFF_ACCOUNTS: 'bb_fb_staff_accounts_cache',
+  QUOTES: 'bb_fb_quotes_cache'
 };
 
 let quotaWarnedKeys = new Set();
 
-// --- Hàm tiện ích chuẩn dùng chung cho toàn bộ trang ---
 function escapeHtml(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
@@ -69,9 +73,7 @@ function isSafeImageUrl(url) {
   if (typeof url !== 'string') return false;
   const s = url.trim();
   if (!s) return false;
-  // Chặn hoàn toàn data:image/ (base64) và javascript:
   if (/^(data:|javascript:|vbscript:)/i.test(s)) return false;
-  // Chỉ cho phép URL http/https hoặc đường dẫn ảnh nội bộ images/...
   return /^https?:\/\//i.test(s) || /^images\/[a-z0-9._\-/]+$/i.test(s);
 }
 
@@ -94,7 +96,6 @@ async function uploadImageToCloudinary(fileOrDataUrl, subFolder = '') {
   if (!CLOUDINARY_CONFIG.uploadPreset || CLOUDINARY_CONFIG.uploadPreset === 'YOUR_UNSIGNED_PRESET') {
     throw new Error('Chưa cấu hình CLOUDINARY_CONFIG.uploadPreset trong data.js');
   }
-
   const formData = new FormData();
   formData.append('file', fileOrDataUrl);
   formData.append('upload_preset', CLOUDINARY_CONFIG.uploadPreset);
@@ -103,13 +104,9 @@ async function uploadImageToCloudinary(fileOrDataUrl, subFolder = '') {
 
   const endpoint = `https://api.cloudinary.com/v1_1/${encodeURIComponent(CLOUDINARY_CONFIG.cloudName)}/image/upload`;
   const res = await fetch(endpoint, { method: 'POST', body: formData });
-  if (!res.ok) {
-    throw new Error(`Upload Cloudinary thất bại (HTTP ${res.status})`);
-  }
+  if (!res.ok) throw new Error(`Upload Cloudinary thất bại (HTTP ${res.status})`);
   const data = await res.json();
-  if (!data.secure_url) {
-    throw new Error('Cloudinary không trả về secure_url');
-  }
+  if (!data.secure_url) throw new Error('Cloudinary không trả về secure_url');
   return data.secure_url;
 }
 
@@ -141,7 +138,7 @@ function safeSetCache(key, value) {
     } catch (retryErr) {
       if (!quotaWarnedKeys.has(key)) {
         quotaWarnedKeys.add(key);
-        console.warn(`Bỏ qua cache localStorage (${key}) do đầy bộ nhớ:`, retryErr);
+        console.warn(`Bỏ qua cache localStorage (${key}):`, retryErr);
       }
     }
   }
@@ -170,15 +167,60 @@ function isAdminEmail(email) {
   return normalized === ADMIN_EMAIL || normalized === LEGACY_ADMIN_EMAIL;
 }
 
+function emailKey(email) {
+  return String(email || '').trim().toLowerCase().replace(/\./g, ',').replace(/[#$\[\]]/g, '_');
+}
+
+function normalizeStaffLevel(level) {
+  const n = Number(level);
+  return n === 1 || n === 2 ? n : 2;
+}
+
+function getStaffAccountsCache() {
+  try {
+    return JSON.parse(localStorage.getItem(CACHE_KEYS.STAFF_ACCOUNTS) || '{}') || {};
+  } catch {
+    return {};
+  }
+}
+
 function normalizeUser(fbUser) {
   if (!fbUser) return null;
   const email = (fbUser.email || '').trim().toLowerCase();
+  if (isAdminEmail(email)) {
+    return { uid: fbUser.uid, name: fbUser.displayName || email.split('@')[0] || 'Admin', email, role: 'admin', staffLevel: 0 };
+  }
+  const accMap = getStaffAccountsCache();
+  const acc = accMap[emailKey(email)];
+  if (acc && !acc.disabled) {
+    const lvl = normalizeStaffLevel(acc.level);
+    return {
+      uid: fbUser.uid,
+      name: acc.name || fbUser.displayName || email.split('@')[0] || 'Nhân viên',
+      email,
+      role: lvl === 1 ? 'staff_1' : 'staff_2',
+      staffLevel: lvl
+    };
+  }
   return {
     uid: fbUser.uid,
     name: fbUser.displayName || email.split('@')[0] || 'Khách hàng',
     email,
-    role: isAdminEmail(email) ? 'admin' : 'customer'
+    role: 'customer',
+    staffLevel: null
   };
+}
+
+function hasAdminPortalAccess(user) {
+  return Boolean(user && (user.role === 'admin' || user.role === 'staff_1' || user.role === 'staff_2'));
+}
+
+function canManageStaffAndRoles(user) {
+  return Boolean(user && user.role === 'admin');
+}
+
+function canManageLogsAndEnv(user) {
+  return Boolean(user && (user.role === 'admin' || user.role === 'staff_1'));
 }
 
 function getCurrentUser() {
@@ -205,11 +247,8 @@ function setSessionCache(user) {
 
 function logout() {
   setSessionCache(null);
-  if (fbAuth) {
-    fbAuth.signOut().finally(() => { window.location.href = 'index.html'; });
-  } else {
-    window.location.href = 'index.html';
-  }
+  if (fbAuth) fbAuth.signOut().finally(() => { window.location.href = 'index.html'; });
+  else window.location.href = 'index.html';
 }
 
 function removeVietnameseTones(str) {
@@ -219,6 +258,29 @@ function removeVietnameseTones(str) {
     .replace(/đ/g, 'd')
     .replace(/Đ/g, 'D')
     .toLowerCase();
+}
+
+async function refreshUserAccess(fbUser) {
+  if (!fbUser) {
+    setSessionCache(null);
+    return null;
+  }
+  const email = (fbUser.email || '').trim().toLowerCase();
+  if (fbDb && email && !isAdminEmail(email)) {
+    try {
+      const snap = await fbDb.ref(`staff_accounts/${emailKey(email)}`).once('value');
+      const val = snap.val();
+      const map = getStaffAccountsCache();
+      if (val) map[emailKey(email)] = val;
+      else delete map[emailKey(email)];
+      safeSetCache(CACHE_KEYS.STAFF_ACCOUNTS, map);
+    } catch (e) {
+      console.warn('Không thể đồng bộ staff_accounts:', e);
+    }
+  }
+  const user = normalizeUser(fbUser);
+  setSessionCache(user);
+  return user;
 }
 
 // --- Danh sách cá ---
@@ -250,24 +312,16 @@ async function saveFishList(list) {
       gallery: Array.isArray(item.gallery) ? item.gallery.filter(isSafeImageUrl).map(u => u.trim()) : []
     };
   });
-
   safeSetCache(CACHE_KEYS.FISH, safeList);
   if (!fbDb) return;
-  try {
-    await fbDb.ref('fish').set(mapObj);
-  } catch (err) {
-    console.error('Lỗi ghi danh sách cá lên Firebase:', err);
-  }
+  try { await fbDb.ref('fish').set(mapObj); } catch (err) { console.error('Lỗi ghi danh sách cá:', err); }
 }
 
 function subscribeFishList(onChange) {
   if (!fbDb) return onChange(getFishList());
   fbDb.ref('fish').on('value', snap => {
     const val = snap.val();
-    if (!val) {
-      onChange(getFishList());
-      return;
-    }
+    if (!val) return onChange(getFishList());
     const list = Object.values(val)
       .filter(Boolean)
       .map(item => ({
@@ -278,7 +332,6 @@ function subscribeFishList(onChange) {
         gallery: Array.isArray(item.gallery) ? item.gallery.filter(isSafeImageUrl).map(u => u.trim()) : []
       }))
       .sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
-
     safeSetCache(CACHE_KEYS.FISH, list);
     onChange(list);
   });
@@ -300,11 +353,7 @@ async function addEnvironmentOption(envName) {
   const list = [...new Set([...getEnvironmentsList(), clean])];
   safeSetCache(CACHE_KEYS.ENVS, list);
   if (fbDb) {
-    try {
-      await fbDb.ref('environments').set(list);
-    } catch (err) {
-      console.error('Lỗi ghi environments lên Firebase:', err);
-    }
+    try { await fbDb.ref('environments').set(list); } catch (err) { console.error('Lỗi ghi environments:', err); }
   }
   return list;
 }
@@ -319,13 +368,35 @@ function subscribeEnvironments(onChange) {
   });
 }
 
-// --- Lịch sử chỉnh sửa (chỉ lưu URL ảnh hợp lệ, bỏ base64) ---
-function getLogs() {
-  try {
-    return JSON.parse(localStorage.getItem(CACHE_KEYS.LOGS) || '[]');
-  } catch {
-    return [];
+async function updateEnvironmentOption(oldEnvName, newEnvName) {
+  const oldClean = String(oldEnvName || '').trim();
+  const newClean = String(newEnvName || '').trim();
+  if (!oldClean || !newClean) return getEnvironmentsList();
+  const updatedList = [...new Set(getEnvironmentsList().map(env => (env === oldClean ? newClean : env)))];
+  safeSetCache(CACHE_KEYS.ENVS, updatedList);
+  if (fbDb) {
+    try { await fbDb.ref('environments').set(updatedList); } catch (err) { console.error(err); }
   }
+  const fishList = getFishList();
+  let changed = false;
+  const nextFish = fishList.map(f => (f.env === oldClean ? (changed = true, { ...f, env: newClean }) : f));
+  if (changed) await saveFishList(nextFish);
+  return updatedList;
+}
+
+async function deleteEnvironmentOption(envName) {
+  const target = String(envName || '').trim();
+  const updatedList = getEnvironmentsList().filter(env => env !== target);
+  safeSetCache(CACHE_KEYS.ENVS, updatedList);
+  if (fbDb) {
+    try { await fbDb.ref('environments').set(updatedList); } catch (err) { console.error(err); }
+  }
+  return updatedList;
+}
+
+// --- Lịch sử chỉnh sửa ---
+function getLogs() {
+  try { return JSON.parse(localStorage.getItem(CACHE_KEYS.LOGS) || '[]'); } catch { return []; }
 }
 
 async function addLog(action, detail, meta = {}) {
@@ -345,9 +416,7 @@ async function addLog(action, detail, meta = {}) {
     hidden: Boolean(meta.hidden),
     desc: meta.desc || '',
     mainImage: isSafeImageUrl(meta.mainImage) ? meta.mainImage.trim() : '',
-    galleryImages: Array.isArray(meta.galleryImages)
-      ? meta.galleryImages.filter(isSafeImageUrl).map(u => u.trim()).slice(0, 10)
-      : [],
+    galleryImages: Array.isArray(meta.galleryImages) ? meta.galleryImages.filter(isSafeImageUrl).slice(0, 10) : [],
     changes: meta.changes || detail,
     timestamp: now.toISOString(),
     time: now.toLocaleTimeString('vi-VN', { hour12: false }) + ' - ' + now.toLocaleDateString('vi-VN')
@@ -355,26 +424,18 @@ async function addLog(action, detail, meta = {}) {
   const next = [entry, ...getLogs()].slice(0, 30);
   safeSetCache(CACHE_KEYS.LOGS, toLightweightLogCache(next));
   if (fbDb) {
-    try {
-      await fbDb.ref(`logs/${logId}`).set(entry);
-    } catch (err) {
-      console.error('Lỗi ghi log lên Firebase:', err);
-    }
+    try { await fbDb.ref(`logs/${logId}`).set(entry); } catch (err) { console.error('Lỗi ghi log:', err); }
   }
   return entry;
 }
 
 async function deleteLogEntry(logId) {
   const user = getCurrentUser();
-  if (!user || user.role !== 'admin') throw new Error('Chỉ Admin mới có quyền xóa lịch sử.');
+  if (!canManageLogsAndEnv(user)) throw new Error('Bạn không có quyền xóa lịch sử.');
   const next = getLogs().filter(item => String(item.id) !== String(logId));
   safeSetCache(CACHE_KEYS.LOGS, toLightweightLogCache(next));
   if (fbDb) {
-    try {
-      await fbDb.ref(`logs/${logId}`).remove();
-    } catch (err) {
-      console.error('Lỗi xóa log trên Firebase:', err);
-    }
+    try { await fbDb.ref(`logs/${logId}`).remove(); } catch (err) { console.error('Lỗi xóa log:', err); }
   }
 }
 
@@ -390,22 +451,162 @@ function subscribeLogs(onChange) {
   });
 }
 
-// --- Nhân viên & ghi chú nội bộ ---
-function getStaffNotes() {
+// --- Chức vụ nhân viên (A.4: ẩn/xóa chuyển nhân viên về "nhân viên chưa phân quyền") ---
+function getStaffRoles() {
   try {
-    return JSON.parse(localStorage.getItem(CACHE_KEYS.STAFF) || '[]');
+    const list = JSON.parse(localStorage.getItem(CACHE_KEYS.ROLES) || '[]');
+    const safe = Array.isArray(list) ? list : [];
+    if (!safe.some(r => r && r.name === DEFAULT_STAFF_ROLE)) {
+      safe.unshift({ id: 'role-unassigned', name: DEFAULT_STAFF_ROLE, hidden: false, locked: true });
+    }
+    return safe;
   } catch {
-    return [];
+    return [{ id: 'role-unassigned', name: DEFAULT_STAFF_ROLE, hidden: false, locked: true }];
   }
 }
 
+function subscribeStaffRoles(onChange) {
+  const fallback = getStaffRoles();
+  if (!fbDb) return onChange(fallback);
+  fbDb.ref('staff_roles').on('value', snap => {
+    const val = snap.val() || {};
+    const list = Object.entries(val).map(([id, r]) => ({ ...(r || {}), id }));
+    if (!list.some(r => r.name === DEFAULT_STAFF_ROLE)) {
+      list.unshift({ id: 'role-unassigned', name: DEFAULT_STAFF_ROLE, hidden: false, locked: true });
+    }
+    safeSetCache(CACHE_KEYS.ROLES, list);
+    onChange(list);
+  });
+}
+
+async function saveStaffRole(roleObj) {
+  const user = getCurrentUser();
+  if (!canManageStaffAndRoles(user)) throw new Error('Chỉ Admin mới có quyền quản lý chức vụ.');
+  const name = String(roleObj.name || '').trim();
+  if (!name) throw new Error('Tên chức vụ không được trống.');
+  const id = roleObj.id || ('role-' + Date.now());
+  const payload = { id, name, hidden: Boolean(roleObj.hidden), locked: name === DEFAULT_STAFF_ROLE };
+  if (fbDb) await fbDb.ref(`staff_roles/${id}`).set(payload);
+}
+
+async function reassignEmployeesRole(oldRoleName, newRoleName = DEFAULT_STAFF_ROLE) {
+  if (!fbDb || !oldRoleName || oldRoleName === newRoleName) return;
+  const [dirSnap, notesSnap] = await Promise.all([
+    fbDb.ref('staff_directory').once('value'),
+    fbDb.ref('staff_notes').once('value')
+  ]);
+  const updates = {};
+  const dir = dirSnap.val() || {};
+  Object.entries(dir).forEach(([id, emp]) => {
+    if (emp && emp.role === oldRoleName) updates[`staff_directory/${id}/role`] = newRoleName;
+  });
+  const notes = notesSnap.val() || {};
+  Object.entries(notes).forEach(([id, n]) => {
+    if (n && n.role === oldRoleName) updates[`staff_notes/${id}/role`] = newRoleName;
+  });
+  if (Object.keys(updates).length) await fbDb.ref().update(updates);
+}
+
+async function hideStaffRole(roleId, roleName) {
+  const user = getCurrentUser();
+  if (!canManageStaffAndRoles(user)) throw new Error('Chỉ Admin mới có quyền ẩn chức vụ.');
+  if (roleName === DEFAULT_STAFF_ROLE) throw new Error('Không thể ẩn chức vụ mặc định.');
+  if (fbDb) {
+    await fbDb.ref(`staff_roles/${roleId}/hidden`).set(true);
+    await reassignEmployeesRole(roleName, DEFAULT_STAFF_ROLE);
+  }
+}
+
+async function deleteStaffRole(roleId, roleName) {
+  const user = getCurrentUser();
+  if (!canManageStaffAndRoles(user)) throw new Error('Chỉ Admin mới có quyền xóa chức vụ.');
+  if (roleName === DEFAULT_STAFF_ROLE) throw new Error('Không thể xóa chức vụ mặc định.');
+  if (fbDb) {
+    await reassignEmployeesRole(roleName, DEFAULT_STAFF_ROLE);
+    await fbDb.ref(`staff_roles/${roleId}`).remove();
+  }
+}
+
+// --- Danh bạ nhân viên & phân quyền tài khoản (A.1, A.2) ---
+function getStaffDirectory() {
+  try { return JSON.parse(localStorage.getItem(CACHE_KEYS.STAFF_DIR) || '[]'); } catch { return []; }
+}
+
+function subscribeStaffDirectory(onChange) {
+  if (!fbDb) return onChange(getStaffDirectory());
+  fbDb.ref('staff_directory').on('value', snap => {
+    const val = snap.val() || {};
+    const list = Object.entries(val).map(([id, item]) => ({ ...(item || {}), id }));
+    safeSetCache(CACHE_KEYS.STAFF_DIR, list);
+    onChange(list);
+  });
+}
+
+function subscribeStaffAccounts(onChange) {
+  if (!fbDb) return onChange(getStaffAccountsCache());
+  fbDb.ref('staff_accounts').on('value', snap => {
+    const val = snap.val() || {};
+    safeSetCache(CACHE_KEYS.STAFF_ACCOUNTS, val);
+    onChange(val);
+  });
+}
+
+async function saveStaffDirectoryAndPermission(emp) {
+  const user = getCurrentUser();
+  if (!canManageStaffAndRoles(user)) throw new Error('Chỉ Admin mới có quyền quản lý nhân viên.');
+  const id = emp.id || ('emp-' + Date.now());
+  const cleanEmail = String(emp.email || '').trim().toLowerCase();
+  const level = normalizeStaffLevel(emp.level);
+  const role = String(emp.role || DEFAULT_STAFF_ROLE).trim() || DEFAULT_STAFF_ROLE;
+  const hidden = Boolean(emp.hidden);
+  const payload = {
+    id,
+    name: String(emp.name || '').trim(),
+    role,
+    phone: String(emp.phone || '').trim(),
+    email: cleanEmail,
+    level,
+    hidden,
+    updatedAt: new Date().toLocaleString('vi-VN')
+  };
+  if (fbDb) {
+    await fbDb.ref(`staff_directory/${id}`).set(payload);
+    if (cleanEmail) {
+      await fbDb.ref(`staff_accounts/${emailKey(cleanEmail)}`).set({
+        email: cleanEmail,
+        name: payload.name,
+        level,
+        disabled: hidden,
+        updatedAt: new Date().toISOString()
+      });
+    }
+  }
+}
+
+async function deleteStaffDirectoryItem(id, email = '') {
+  const user = getCurrentUser();
+  if (!canManageStaffAndRoles(user)) throw new Error('Chỉ Admin mới có quyền xóa nhân viên.');
+  if (fbDb) {
+    await fbDb.ref(`staff_directory/${id}`).remove();
+    if (email) await fbDb.ref(`staff_accounts/${emailKey(email)}`).remove();
+  }
+}
+
+// --- Ghi chú nội bộ ---
+function getStaffNotes() {
+  try { return JSON.parse(localStorage.getItem(CACHE_KEYS.STAFF) || '[]'); } catch { return []; }
+}
+
 async function saveStaffNote(item) {
+  const user = getCurrentUser();
+  if (!canManageStaffAndRoles(user)) throw new Error('Chỉ Admin mới có quyền quản lý ghi chú nhân viên.');
   const list = getStaffNotes();
   const id = item.id || ('staff-' + Date.now());
   const entry = {
     id,
+    employeeId: item.employeeId || '',
     name: item.name,
-    role: item.role || 'Nhân viên',
+    role: item.role || DEFAULT_STAFF_ROLE,
     phone: item.phone || '',
     note: item.note || '',
     updatedAt: new Date().toLocaleString('vi-VN')
@@ -415,23 +616,17 @@ async function saveStaffNote(item) {
   else list.unshift(entry);
   safeSetCache(CACHE_KEYS.STAFF, list);
   if (fbDb) {
-    try {
-      await fbDb.ref(`staff_notes/${id}`).set(entry);
-    } catch (err) {
-      console.error('Lỗi ghi staff_notes lên Firebase:', err);
-    }
+    try { await fbDb.ref(`staff_notes/${id}`).set(entry); } catch (err) { console.error(err); }
   }
 }
 
 async function deleteStaffNote(id) {
+  const user = getCurrentUser();
+  if (!canManageStaffAndRoles(user)) throw new Error('Chỉ Admin mới có quyền xóa ghi chú.');
   const next = getStaffNotes().filter(x => x.id !== id);
   safeSetCache(CACHE_KEYS.STAFF, next);
   if (fbDb) {
-    try {
-      await fbDb.ref(`staff_notes/${id}`).remove();
-    } catch (err) {
-      console.error('Lỗi xóa staff_notes trên Firebase:', err);
-    }
+    try { await fbDb.ref(`staff_notes/${id}`).remove(); } catch (err) { console.error(err); }
   }
 }
 
@@ -445,13 +640,99 @@ function subscribeStaffNotes(onChange) {
   });
 }
 
+// --- Báo giá & Thông báo (A.3, B, C, C.1) ---
+async function createQuoteRequest(fish) {
+  const user = getCurrentUser();
+  if (!user || !user.uid) throw new Error('AUTH_REQUIRED');
+  if (!fbDb) throw new Error('Thiếu kết nối Firebase');
+  const ref = fbDb.ref('quote_requests').push();
+  const now = new Date().toISOString();
+  const payload = {
+    id: ref.key,
+    customerUid: user.uid,
+    customerEmail: user.email || '',
+    customerName: user.name || 'Khách hàng',
+    fishId: fish.id || '',
+    fishName: fish.name || '',
+    fishImage: isSafeImageUrl(fish.image) ? fish.image.trim() : '',
+    fishEnv: fish.env || '',
+    status: 'pending',
+    priceText: '',
+    availableTime: '',
+    contactPhone: '0832553785',
+    contactNote: 'Zalo/Gọi: 0832553785 (Tuấn) - 0913834953 (Hợp)',
+    createdAt: now,
+    updatedAt: now,
+    dismissedByCustomer: false,
+    readByCustomer: false
+  };
+  await ref.set(payload);
+  return payload;
+}
+
+async function respondQuoteRequest(reqId, { priceText, availableTime, contactNote, contactPhone }) {
+  const user = getCurrentUser();
+  if (!hasAdminPortalAccess(user)) throw new Error('Không có quyền trả báo giá.');
+  if (!fbDb || !reqId) return;
+  await fbDb.ref(`quote_requests/${reqId}`).update({
+    status: 'answered',
+    priceText: String(priceText || '').trim(),
+    availableTime: String(availableTime || '').trim(),
+    contactPhone: String(contactPhone || '0832553785').trim(),
+    contactNote: String(contactNote || 'Zalo/Gọi: 0832553785 (Tuấn) - 0913834953 (Hợp)').trim(),
+    responderName: user.name || user.email || 'Nhân viên',
+    updatedAt: new Date().toISOString(),
+    dismissedByCustomer: false,
+    readByCustomer: false
+  });
+}
+
+function subscribeAllQuoteRequests(onChange) {
+  if (!fbDb) return onChange([]);
+  fbDb.ref('quote_requests').on('value', snap => {
+    const val = snap.val() || {};
+    const list = Object.entries(val)
+      .map(([id, item]) => ({ ...(item || {}), id }))
+      .sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')));
+    onChange(list);
+  });
+}
+
+function subscribeCustomerQuotes(uid, onChange) {
+  if (!fbDb || !uid) return onChange([]);
+  fbDb.ref('quote_requests').orderByChild('customerUid').equalTo(uid).on('value', snap => {
+    const val = snap.val() || {};
+    const list = Object.entries(val)
+      .map(([id, item]) => ({ ...(item || {}), id }))
+      .filter(item => !item.dismissedByCustomer)
+      .sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')));
+    safeSetCache(CACHE_KEYS.QUOTES, list);
+    onChange(list);
+  });
+}
+
+async function markQuoteReadByCustomer(reqId) {
+  if (!fbDb || !reqId) return;
+  await fbDb.ref(`quote_requests/${reqId}/readByCustomer`).set(true);
+}
+
+async function deleteCustomerQuoteNotification(reqId) {
+  if (!fbDb || !reqId) return;
+  await fbDb.ref(`quote_requests/${reqId}/dismissedByCustomer`).set(true);
+}
+
+async function clearAllCustomerQuoteNotifications(uid) {
+  if (!fbDb || !uid) return;
+  const snap = await fbDb.ref('quote_requests').orderByChild('customerUid').equalTo(uid).once('value');
+  const val = snap.val() || {};
+  const updates = {};
+  Object.keys(val).forEach(id => { updates[`quote_requests/${id}/dismissedByCustomer`] = true; });
+  if (Object.keys(updates).length) await fbDb.ref().update(updates);
+}
+
 // --- Đánh giá ---
 function getReviewsCache() {
-  try {
-    return JSON.parse(localStorage.getItem(CACHE_KEYS.REVIEWS) || '{}');
-  } catch {
-    return {};
-  }
+  try { return JSON.parse(localStorage.getItem(CACHE_KEYS.REVIEWS) || '{}'); } catch { return {}; }
 }
 
 function subscribeReviews(fishId, onChange) {
@@ -481,62 +762,10 @@ async function deleteReviewFirebase(fishId, reviewId) {
   await addLog('Xóa đánh giá', `Xóa đánh giá (${reviewId}) tại "${fishId}"`, { fishId });
 }
 
-// --- Quản lý sửa/xóa môi trường & đổi mật khẩu ---
-async function updateEnvironmentOption(oldEnvName, newEnvName) {
-  const oldClean = String(oldEnvName || '').trim();
-  const newClean = String(newEnvName || '').trim();
-  if (!oldClean || !newClean) return getEnvironmentsList();
-
-  const currentList = getEnvironmentsList();
-  const updatedList = [...new Set(currentList.map(env => (env === oldClean ? newClean : env)))];
-  safeSetCache(CACHE_KEYS.ENVS, updatedList);
-  if (fbDb) {
-    try {
-      await fbDb.ref('environments').set(updatedList);
-    } catch (err) {
-      console.error('Lỗi cập nhật environments trên Firebase:', err);
-    }
-  }
-
-  const fishList = getFishList();
-  let changed = false;
-  const nextFish = fishList.map(f => {
-    if (f.env === oldClean) {
-      changed = true;
-      return { ...f, env: newClean };
-    }
-    return f;
-  });
-  if (changed) {
-    await saveFishList(nextFish);
-  }
-  return updatedList;
-}
-
-async function deleteEnvironmentOption(envName) {
-  const target = String(envName || '').trim();
-  if (!target) return getEnvironmentsList();
-
-  const updatedList = getEnvironmentsList().filter(env => env !== target);
-  safeSetCache(CACHE_KEYS.ENVS, updatedList);
-  if (fbDb) {
-    try {
-      await fbDb.ref('environments').set(updatedList);
-    } catch (err) {
-      console.error('Lỗi xóa environments trên Firebase:', err);
-    }
-  }
-  return updatedList;
-}
-
 async function changeUserPassword(oldPassword, newPassword) {
-  if (!fbAuth || !fbAuth.currentUser) {
-    throw new Error('Bạn cần đăng nhập lại trước khi đổi mật khẩu.');
-  }
+  if (!fbAuth || !fbAuth.currentUser) throw new Error('Bạn cần đăng nhập lại trước khi đổi mật khẩu.');
   const user = fbAuth.currentUser;
-  if (!user.email) {
-    throw new Error('Tài khoản này không dùng email/mật khẩu.');
-  }
+  if (!user.email) throw new Error('Tài khoản này không dùng email/mật khẩu.');
   const credential = firebase.auth.EmailAuthProvider.credential(user.email, oldPassword);
   await user.reauthenticateWithCredential(credential);
   await user.updatePassword(newPassword);

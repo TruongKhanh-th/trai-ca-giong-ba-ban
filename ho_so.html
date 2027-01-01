@@ -5,6 +5,52 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Thông tin tài khoản - Trại Cá Giống Ba Bàn</title>
   <link rel="stylesheet" href="style.css">
+  <style>
+    .notif-dropdown-wrap { position: relative; }
+    .notif-panel {
+      display: none;
+      position: absolute;
+      right: 0;
+      top: calc(100% + 8px);
+      width: min(440px, 90vw);
+      background: #f8fdff;
+      border: 1.5px solid #0077b6;
+      border-radius: 12px;
+      padding: 12px;
+      box-shadow: 0 12px 28px rgba(2, 62, 138, 0.18);
+      z-index: 1200;
+    }
+    .notif-scroll-box {
+      max-height: 300px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding-right: 4px;
+    }
+    .notif-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      border-left: 4px solid #94a3b8;
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 8px;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    .notif-item.unread { border-left-color: #e63946; background: #fff9f9; }
+    .notif-item:hover { background: #eef8ff; }
+    .password-box {
+      display: none;
+      background: #f8fdff;
+      border: 1.5px solid #caf0f8;
+      border-radius: 12px;
+      padding: 16px;
+      margin-top: 12px;
+    }
+  </style>
 </head>
 <body data-page="auth">
   <header class="top-bar">
@@ -15,31 +61,66 @@
   </header>
 
   <main class="auth-wrap">
-    <div class="auth-card" style="max-width:500px;">
-      <h1>👤 Thông tin khách hàng</h1>
-      <p class="sub">Quản lý hồ sơ và đổi mật khẩu tài khoản</p>
+    <div class="auth-card" style="max-width:620px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
+        <h1 style="margin:0;">👤 Thông tin khách hàng</h1>
 
-      <div id="profileInfo" style="background:#f8fdff;border:1px solid #caf0f8;border-radius:10px;padding:14px;margin-bottom:18px;font-size:15px;">
+        <div class="notif-dropdown-wrap">
+          <button type="button" id="notifBtn" onclick="toggleNotificationsPanel()"
+                  style="padding:8px 14px;border-radius:20px;border:1.5px solid #0077b6;background:#e0f2fe;color:#023e8a;font-weight:bold;cursor:pointer;">
+            🔔 Thông báo (<span id="notifBadge">0</span>)
+          </button>
+
+          <section id="notificationsPanel" class="notif-panel">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+              <strong style="color:#023e8a;">📬 Kết quả báo giá</strong>
+              <div style="display:flex;gap:6px;">
+                <button type="button" class="btn btn-del" style="padding:5px 10px;font-size:12px;" onclick="handleClearAllNotifications()">
+                  🗑 Xóa tất cả
+                </button>
+                <button type="button" onclick="closeNotificationsPanel()" style="border:none;background:#e2e8f0;padding:5px 9px;border-radius:12px;font-size:12px;cursor:pointer;">
+                  ✕
+                </button>
+              </div>
+            </div>
+            <div id="quoteNotifList" class="notif-scroll-box">Đang tải thông báo...</div>
+          </section>
+        </div>
+      </div>
+
+      <p class="sub">Quản lý hồ sơ, thông báo báo giá và đổi mật khẩu</p>
+
+      <div id="profileInfo" style="background:#f8fdff;border:1px solid #caf0f8;border-radius:10px;padding:14px;margin-bottom:14px;font-size:15px;">
         Đang tải thông tin tài khoản...
       </div>
 
       <div id="msg" class="msg"></div>
 
-      <form id="changePassForm">
-        <div class="form-group">
-          <label for="oldPass">Mật khẩu cũ</label>
-          <input type="password" id="oldPass" placeholder="Nhập đúng mật khẩu hiện tại" required>
-        </div>
-        <div class="form-group">
-          <label for="newPass">Mật khẩu mới</label>
-          <input type="password" id="newPass" placeholder="Ít nhất 6 ký tự" minlength="6" required>
-        </div>
-        <div class="form-group">
-          <label for="confirmPass">Nhập lại mật khẩu mới</label>
-          <input type="password" id="confirmPass" placeholder="Nhập lại mật khẩu mới" minlength="6" required>
-        </div>
-        <button type="submit" class="btn-submit">Đổi mật khẩu</button>
-      </form>
+      <div id="accountActions" style="display:none;">
+        <button type="button" id="toggleChangePassBtn" class="btn-submit" onclick="toggleChangePasswordForm()">
+          🔐 Đổi mật khẩu
+        </button>
+
+        <form id="changePassForm" class="password-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <strong style="color:#023e8a;">Cập nhật mật khẩu mới</strong>
+            <button type="button" onclick="hideChangePasswordForm()" style="border:none;background:#e2e8f0;padding:4px 10px;border-radius:6px;cursor:pointer;">Đóng</button>
+          </div>
+          <div class="form-group">
+            <label for="oldPass">Mật khẩu cũ</label>
+            <input type="password" id="oldPass" placeholder="Nhập đúng mật khẩu hiện tại" required>
+          </div>
+          <div class="form-group">
+            <label for="newPass">Mật khẩu mới</label>
+            <input type="password" id="newPass" placeholder="Ít nhất 6 ký tự" minlength="6" required>
+          </div>
+          <div class="form-group">
+            <label for="confirmPass">Nhập lại mật khẩu mới</label>
+            <input type="password" id="confirmPass" placeholder="Nhập lại mật khẩu mới" minlength="6" required>
+          </div>
+          <button type="submit" id="submitChangePassBtn" class="btn-submit">Xác nhận đổi mật khẩu</button>
+        </form>
+      </div>
 
       <button type="button" onclick="logout()" style="width:100%;margin-top:12px;padding:10px;border:none;background:#e2e8f0;border-radius:8px;font-weight:bold;cursor:pointer;">
         Đăng xuất
@@ -52,29 +133,130 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script src="data.js"></script>
   <script>
-    function escapeHtml(str) {
-      return String(str ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+    let currentUid = '';
+    let customerQuotes = [];
+
+    function roleText(role) {
+      if (role === 'admin') return 'Quản trị viên (Admin)';
+      if (role === 'staff_1') return 'Nhân viên cấp 1';
+      if (role === 'staff_2') return 'Nhân viên cấp 2';
+      return 'Khách hàng';
     }
 
-    fbAuth.onAuthStateChanged(fbUser => {
-      const infoEl = document.getElementById('profileInfo');
-      const formEl = document.getElementById('changePassForm');
-      if (!fbUser) {
-        infoEl.innerHTML = 'Bạn chưa đăng nhập. <a href="dang_ky.html?returnUrl=ho_so.html">Đăng nhập ngay</a>';
-        formEl.style.display = 'none';
+    function toggleNotificationsPanel() {
+      const panel = document.getElementById('notificationsPanel');
+      panel.style.display = panel.style.display === 'block' ? 'none' : 'block';
+    }
+
+    function closeNotificationsPanel() {
+      document.getElementById('notificationsPanel').style.display = 'none';
+    }
+
+    document.addEventListener('click', e => {
+      const wrap = document.querySelector('.notif-dropdown-wrap');
+      if (wrap && !wrap.contains(e.target)) closeNotificationsPanel();
+    });
+
+    function toggleChangePasswordForm() {
+      const form = document.getElementById('changePassForm');
+      const isOpen = form.style.display === 'block';
+      form.style.display = isOpen ? 'none' : 'block';
+      if (!isOpen) document.getElementById('oldPass').focus();
+    }
+
+    function hideChangePasswordForm() {
+      const form = document.getElementById('changePassForm');
+      form.reset();
+      form.style.display = 'none';
+    }
+
+    function getQuoteSortTime(q) {
+      const raw = q.updatedAt || q.createdAt || '';
+      const ms = Date.parse(raw);
+      return Number.isNaN(ms) ? 0 : ms;
+    }
+
+    function renderNotifications(list = customerQuotes) {
+      customerQuotes = [...(Array.isArray(list) ? list : [])].sort((a, b) => getQuoteSortTime(b) - getQuoteSortTime(a));
+      const unreadCount = customerQuotes.filter(q => !q.readByCustomer).length;
+      document.getElementById('notifBadge').textContent = String(unreadCount);
+
+      const wrap = document.getElementById('quoteNotifList');
+      if (!customerQuotes.length) {
+        wrap.innerHTML = '<p style="color:#64748b;font-size:14px;padding:6px;">Bạn chưa có thông báo báo giá nào.</p>';
         return;
       }
-      const u = normalizeUser(fbUser);
-      formEl.style.display = 'block';
+
+      wrap.innerHTML = customerQuotes.map(q => {
+        const isAnswered = q.status === 'answered';
+        const isUnread = !q.readByCustomer;
+        const timeLabel = escapeHtml((q.updatedAt || q.createdAt || '').replace('T', ' ').slice(0, 16));
+        return `
+          <div class="notif-item ${isUnread ? 'unread' : ''}" onclick="openQuoteDetailPage('${escapeHtml(q.id)}')">
+            <div style="flex:1;min-width:0;">
+              <div style="font-weight:bold;color:#023e8a;font-size:14px;">
+                ${isAnswered ? '✅ Trả báo giá' : '⏳ Chờ báo giá'}: ${escapeHtml(q.fishName)}
+                ${isUnread ? '<span style="background:#e63946;color:#fff;font-size:10px;padding:2px 6px;border-radius:10px;margin-left:6px;">Mới</span>' : ''}
+              </div>
+              <div style="font-size:12px;color:#475569;margin-top:2px;">
+                ${isAnswered ? `Giá: <strong>${escapeHtml(q.priceText || 'Liên hệ')}</strong>` : 'Đang chờ nhân viên phản hồi'}
+                ${timeLabel ? ` • ${timeLabel}` : ''}
+              </div>
+            </div>
+            <button type="button" class="btn btn-del" style="padding:5px 9px;font-size:12px;"
+                    onclick="event.stopPropagation(); handleDeleteOneNotification('${escapeHtml(q.id)}')">Xóa</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function openQuoteDetailPage(reqId) {
+      const q = customerQuotes.find(x => x.id === reqId);
+      if (!q) return;
+
+      // Đánh dấu đã đọc ngay và cập nhật badge về 0 (nếu không còn tin chưa đọc)
+      q.readByCustomer = true;
+      renderNotifications(customerQuotes);
+      try {
+        await markQuoteReadByCustomer(reqId);
+      } catch (err) {
+        console.warn('Không thể cập nhật trạng thái đã đọc:', err);
+      }
+
+      closeNotificationsPanel();
+      window.location.href = `chi_tiet_bao_gia.html?id=${encodeURIComponent(reqId)}`;
+    }
+
+    async function handleDeleteOneNotification(reqId) {
+      if (!confirm('Xóa thông báo này?')) return;
+      await deleteCustomerQuoteNotification(reqId);
+    }
+
+    async function handleClearAllNotifications() {
+      if (!currentUid) return;
+      if (!confirm('Xóa tất cả thông báo báo giá của bạn?')) return;
+      await clearAllCustomerQuoteNotifications(currentUid);
+    }
+
+    fbAuth.onAuthStateChanged(async fbUser => {
+      const infoEl = document.getElementById('profileInfo');
+      const actionsEl = document.getElementById('accountActions');
+      if (!fbUser) {
+        currentUid = '';
+        infoEl.innerHTML = 'Bạn chưa đăng nhập. <a href="dang_ky.html?returnUrl=ho_so.html">Đăng nhập ngay</a>';
+        actionsEl.style.display = 'none';
+        document.getElementById('notifBadge').textContent = '0';
+        return;
+      }
+      const u = await refreshUserAccess(fbUser);
+      currentUid = u.uid;
+      actionsEl.style.display = 'block';
       infoEl.innerHTML = `
         <p><strong>Họ và tên:</strong> ${escapeHtml(u.name)}</p>
         <p><strong>Email:</strong> ${escapeHtml(u.email)}</p>
-        <p><strong>Vai trò:</strong> ${u.role === 'admin' ? 'Quản trị viên (Admin)' : 'Khách hàng'}</p>
+        <p><strong>Vai trò:</strong> ${roleText(u.role)}</p>
       `;
+      subscribeCustomerQuotes(u.uid, renderNotifications);
     });
 
     document.getElementById('changePassForm').addEventListener('submit', async e => {
@@ -83,6 +265,7 @@
       const newPass = document.getElementById('newPass').value;
       const confirmPass = document.getElementById('confirmPass').value;
       const msgEl = document.getElementById('msg');
+      const submitBtn = document.getElementById('submitChangePassBtn');
 
       if (newPass !== confirmPass) {
         msgEl.style.color = '#e63946';
@@ -90,11 +273,13 @@
         return;
       }
 
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Đang cập nhật...';
       try {
         await changeUserPassword(oldPass, newPass);
+        hideChangePasswordForm();
         msgEl.style.color = '#2a9d8f';
-        msgEl.textContent = 'Đổi mật khẩu thành công!';
-        e.target.reset();
+        msgEl.textContent = 'Đổi mật khẩu thành công! Mật khẩu mới đã được cập nhật.';
       } catch (err) {
         msgEl.style.color = '#e63946';
         if (err.code === 'auth/wrong-password' || err.code === 'auth/invalid-credential') {
@@ -102,6 +287,9 @@
         } else {
           msgEl.textContent = 'Không thể đổi mật khẩu: ' + err.message;
         }
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Xác nhận đổi mật khẩu';
       }
     });
   </script>
