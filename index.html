@@ -39,6 +39,9 @@
 
       <div class="fish-scroll-box">
         <div class="fish-list" id="fishList"></div>
+        <div id="homeLoadMoreWrap" style="text-align:center;margin-top:16px;display:none;">
+          <button type="button" class="filter-tab-btn active" id="homeLoadMoreBtn" onclick="loadMoreHomeFish()">Xem thêm cá giống</button>
+        </div>
         <p id="noResult">Không tìm thấy loại cá giống nào phù hợp.</p>
       </div>
       <p class="scroll-hint">⬇ Chỉ chuột vào khung trên và lăn để xem thêm • Bấm vào hình hoặc tên cá để xem chi tiết</p>
@@ -97,18 +100,19 @@
     let latestFishList = getFishList();
     let homeCategory = 'hot';
 
-    function escapeHtml(str) {
-      return String(str ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
+    const HOME_PAGE_SIZE = 24;
+    let homeVisibleLimit = HOME_PAGE_SIZE;
 
     function setHomeCategory(cat) {
       homeCategory = cat;
+      homeVisibleLimit = HOME_PAGE_SIZE;
       document.getElementById('tabHotBtn').classList.toggle('active', cat === 'hot');
       document.getElementById('tabNormalBtn').classList.toggle('active', cat === 'normal');
+      renderFish(searchInput.value, latestFishList);
+    }
+
+    function loadMoreHomeFish() {
+      homeVisibleLimit += HOME_PAGE_SIZE;
       renderFish(searchInput.value, latestFishList);
     }
 
@@ -124,7 +128,6 @@
       const bar = document.getElementById('authBar');
       const user = getCurrentUser();
       if (user) {
-        
         bar.innerHTML = `
           <span>Xin chào, <strong>${escapeHtml(user.name)}</strong> (${user.role === 'admin' ? 'Admin' : 'Khách hàng'})</span>
           <a href="ho_so.html">👤 Thông tin tài khoản</a>
@@ -146,25 +149,27 @@
       const isSearching = keyword.length > 0;
       document.getElementById('homeHotTabs').style.opacity = isSearching ? '0.45' : '1';
 
-      container.innerHTML = '';
-      let count = 0;
-
-      (sourceList || []).forEach(fish => {
-        if (fish.hidden) return;
-        if (selectedEnv && fish.env !== selectedEnv) return;
+      const matched = (sourceList || []).filter(fish => {
+        if (fish.hidden) return false;
+        if (selectedEnv && fish.env !== selectedEnv) return false;
 
         if (isSearching) {
-          if (!removeVietnameseTones(fish.name).includes(keyword)) return;
-        } else {
-          if (homeCategory === 'hot' && !fish.hot) return;
-          if (homeCategory === 'normal' && fish.hot) return;
+          return removeVietnameseTones(fish.name).includes(keyword);
         }
+        if (homeCategory === 'hot') return Boolean(fish.hot);
+        return !fish.hot;
+      });
 
-        count++;
+      const visibleList = matched.slice(0, homeVisibleLimit);
+      const remaining = matched.length - visibleList.length;
+
+      container.innerHTML = '';
+      visibleList.forEach(fish => {
         const a = document.createElement('a');
         a.className = 'fish-item';
         a.href = `chi_tiet.html?id=${encodeURIComponent(fish.id)}`;
-        const thumbSrc = optimizeImageUrl(fish.image, 360);
+        const rawOptimized = typeof optimizeImageUrl === 'function' ? optimizeImageUrl(fish.image, 360) : fish.image;
+        const thumbSrc = rawOptimized || 'https://via.placeholder.com/200x130?text=Chua+co+anh';
         a.innerHTML = `
           ${fish.hot ? '<span class="badge-hot">Bán chạy</span>' : ''}
           <img src="${escapeHtml(thumbSrc)}" alt="${escapeHtml(fish.name)}" loading="lazy" decoding="async" onerror="this.src='https://via.placeholder.com/200x130?text=Chua+co+anh'">
@@ -174,11 +179,26 @@
         container.appendChild(a);
       });
 
-      document.getElementById('noResult').style.display = count === 0 ? 'block' : 'none';
+      const loadMoreWrap = document.getElementById('homeLoadMoreWrap');
+      const loadMoreBtn = document.getElementById('homeLoadMoreBtn');
+      if (remaining > 0) {
+        loadMoreWrap.style.display = 'block';
+        loadMoreBtn.textContent = `Xem thêm cá giống (còn ${remaining} loài)`;
+      } else {
+        loadMoreWrap.style.display = 'none';
+      }
+
+      document.getElementById('noResult').style.display = matched.length === 0 ? 'block' : 'none';
     }
 
-    searchInput.addEventListener('input', e => renderFish(e.target.value, latestFishList));
-    envFilter.addEventListener('change', () => renderFish(searchInput.value, latestFishList));
+    searchInput.addEventListener('input', e => {
+      homeVisibleLimit = HOME_PAGE_SIZE;
+      renderFish(e.target.value, latestFishList);
+    });
+    envFilter.addEventListener('change', () => {
+      homeVisibleLimit = HOME_PAGE_SIZE;
+      renderFish(searchInput.value, latestFishList);
+    });
 
     function openAuthModal(tab) {
       document.getElementById('authModal').style.display = 'flex';

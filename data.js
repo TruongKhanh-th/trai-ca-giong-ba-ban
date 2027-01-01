@@ -55,10 +55,24 @@ const CACHE_KEYS = {
 
 let quotaWarnedKeys = new Set();
 
+// --- Hàm tiện ích chuẩn dùng chung cho toàn bộ trang ---
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function isSafeImageUrl(url) {
   if (typeof url !== 'string') return false;
-  const trimmed = url.trim();
-  return /^https?:\/\//i.test(trimmed) || /^images\/[a-z0-9._/-]+$/i.test(trimmed);
+  const s = url.trim();
+  if (!s) return false;
+  // Chặn hoàn toàn data:image/ (base64) và javascript:
+  if (/^(data:|javascript:|vbscript:)/i.test(s)) return false;
+  // Chỉ cho phép URL http/https hoặc đường dẫn ảnh nội bộ images/...
+  return /^https?:\/\//i.test(s) || /^images\/[a-z0-9._\-/]+$/i.test(s);
 }
 
 function optimizeImageUrl(url, width = 400) {

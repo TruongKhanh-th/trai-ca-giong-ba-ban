@@ -74,6 +74,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script src="data.js"></script>
   <script>
+    const ZALO_PHONE = '0832553785';
     const params = new URLSearchParams(window.location.search);
     const fishId = params.get('id');
     let fish = getFishList().find(f => f.id === fishId) || null;
@@ -85,35 +86,23 @@
     let allLightboxPhotos = [];
     let currentLightboxIndex = 0;
 
-    function escapeHtml(str) {
-      return String(str ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+    function buildSubPhotoList(item, mainSrc) {
+      if (!item) return [];
+      const candidates = [
+        ...(Array.isArray(item.gallery) ? item.gallery : []),
+        `images/${item.id}-1.jpg`,
+        `images/${item.id}-2.jpg`,
+        `images/${item.id}-3.jpg`,
+        `images/${item.id}-4.jpg`,
+        `images/${item.id}-5.jpg`,
+        `images/${item.id}-6.jpg`,
+        `images/${item.id}-7.jpg`,
+        `images/${item.id}-8.jpg`,
+        `images/${item.id}-9.jpg`
+      ].filter(isSafeImageUrl);
+
+      return [...new Set(candidates)].filter(src => src !== mainSrc);
     }
-
-   function buildSubPhotoList(item, mainSrc) {
-  if (!item) return [];
-  const safeCheck = typeof isSafeImageUrl === 'function'
-    ? isSafeImageUrl
-    : (src => typeof src === 'string' && (/^https?:\/\//i.test(src.trim()) || /^images\/[a-z0-9._/-]+$/i.test(src.trim())));
-
-  const candidates = [
-    ...(Array.isArray(item.gallery) ? item.gallery : []),
-    `images/${item.id}-1.jpg`,
-    `images/${item.id}-2.jpg`,
-    `images/${item.id}-3.jpg`,
-    `images/${item.id}-4.jpg`,
-    `images/${item.id}-5.jpg`,
-    `images/${item.id}-6.jpg`,
-    `images/${item.id}-7.jpg`,
-    `images/${item.id}-8.jpg`,
-    `images/${item.id}-9.jpg`
-  ].filter(safeCheck);
-
-  return [...new Set(candidates)].filter(src => src !== mainSrc);
-}
 
     function renderMedia() {
       const mediaSection = document.getElementById('fishMediaSection');
@@ -134,7 +123,7 @@
       const sideEl = document.getElementById('sideGallery');
       if (!subPhotos.length) {
         sideEl.innerHTML = '<div style="font-size:13px;color:#64748b;padding:8px;">Chưa có ảnh minh họa bổ sung cho loài cá này.</div>';
-    } else {
+      } else {
         sideEl.innerHTML = subPhotos.map((src, i) => `
           <img class="side-thumb"
                src="${escapeHtml(src)}"
@@ -208,6 +197,40 @@
       if (e.key === 'ArrowRight') stepLightbox(1);
     });
 
+    function buildFishQuoteText(item) {
+      const name = item?.name || 'Cá giống';
+      const env = item?.env || 'Đang cập nhật';
+      const status = item?.hidden ? 'Tạm hết hàng' : (item?.hot ? 'Bán chạy' : 'Đang có sẵn');
+      return [
+        '🐟 Trại Cá Giống Ba Bàn — Yêu cầu báo giá',
+        `• Loài cá: ${name}`,
+        `• Môi trường: ${env}`,
+        `• Trạng thái: ${status}`,
+        '• Liên hệ: 0832553785 (Tuấn) - 0913834953 (Hợp)',
+        `• Link chi tiết: ${window.location.href}`
+      ].join('\n');
+    }
+
+    async function copyFishQuote() {
+      const statusEl = document.getElementById('quoteCopyStatus');
+      const text = buildFishQuoteText(fish || {});
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+        }
+        if (statusEl) statusEl.textContent = 'Đã sao chép báo giá!';
+      } catch (err) {
+        if (statusEl) statusEl.textContent = 'Không tự sao chép được, hãy copy thủ công.';
+      }
+    }
+
     function renderFishDetail() {
       const detailEl = document.getElementById('fishDetail');
       if (!fish) {
@@ -215,6 +238,8 @@
         return;
       }
       document.title = fish.name + ' - Trại Cá Giống Ba Bàn';
+      const zaloMsg = encodeURIComponent(`Xin chào Trại Cá Giống Ba Bàn, tôi muốn hỏi báo giá cá giống: ${fish.name} (${fish.env || ''}).`);
+
       detailEl.innerHTML = `
         <div class="product-info">
           <h1>🐟 ${escapeHtml(fish.name)}</h1>
@@ -227,6 +252,15 @@
           <div class="contact-group">
             <a href="tel:0832553785" class="btn contact">📞 Gọi Tuấn: 0832553785</a>
             <a href="tel:0913834953" class="btn contact-secondary">📞 Gọi Hợp: 0913834953</a>
+          </div>
+          <div class="quick-quote-actions" id="quickQuoteActions">
+            <a id="zaloOrderBtn" class="btn-zalo" href="https://zalo.me/${ZALO_PHONE}?text=${zaloMsg}" target="_blank" rel="noopener noreferrer">
+              💬 Chat Zalo báo giá
+            </a>
+            <button type="button" class="btn-copy-quote" id="copyQuoteBtn" onclick="copyFishQuote()">
+              📋 Sao chép báo giá nhanh
+            </button>
+            <span class="quote-toast" id="quoteCopyStatus"></span>
           </div>
         </div>
       `;
