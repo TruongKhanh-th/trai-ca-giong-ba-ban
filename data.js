@@ -769,4 +769,62 @@ async function changeUserPassword(oldPassword, newPassword) {
   const credential = firebase.auth.EmailAuthProvider.credential(user.email, oldPassword);
   await user.reauthenticateWithCredential(credential);
   await user.updatePassword(newPassword);
+  await refreshUserAccess(user);
+}
+  /*----------------- dữ liệu khách hàng  ---------------*/
+  function getCustomerProfileCache(uid) {
+  if (!uid) return null;
+  try {
+    return JSON.parse(localStorage.getItem(`bb_profile_${uid}`) || 'null');
+  } catch {
+    return null;
+  }
+}
+
+function setCustomerProfileCache(uid, profile) {
+  if (!uid) return;
+  try {
+    localStorage.setItem(`bb_profile_${uid}`, JSON.stringify(profile || {}));
+  } catch (err) {
+    console.warn('Không thể ghi cache hồ sơ khách hàng:', err);
+  }
+}
+
+function subscribeCustomerProfile(uid, onChange) {
+  if (!uid) return onChange(null);
+  const cached = getCustomerProfileCache(uid);
+  if (cached) onChange(cached);
+  if (!fbDb) return;
+  fbDb.ref(`customer_profiles/${uid}`).on('value', snap => {
+    const val = snap.val();
+    if (val) {
+      setCustomerProfileCache(uid, val);
+      onChange(val);
+    }
+  });
+}
+
+async function saveCustomerProfile(uid, { name, phone, address }) {
+  if (!uid) throw new Error('Thiếu thông tin tài khoản.');
+  const payload = {
+    name: String(name || '').trim(),
+    phone: String(phone || '').trim(),
+    address: String(address || '').trim(),
+    updatedAt: new Date().toISOString()
+  };
+  setCustomerProfileCache(uid, payload);
+
+  if (fbAuth && fbAuth.currentUser && fbAuth.currentUser.uid === uid && payload.name) {
+    try {
+      await fbAuth.currentUser.updateProfile({ displayName: payload.name });
+      await refreshUserAccess(fbAuth.currentUser);
+    } catch (e) {
+      console.warn('Không cập nhật được displayName Auth:', e);
+    }
+  }
+
+  if (fbDb) {
+    await fbDb.ref(`customer_profiles/${uid}`).set(payload);
+  }
+  return payload;
 }
